@@ -2,6 +2,8 @@ package com.depthclock.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.Log
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.tasks.Tasks
@@ -16,10 +18,42 @@ import java.util.concurrent.TimeUnit
 /** Finds the subject of a photo on the phone itself. The photo is never uploaded. */
 object SubjectCutter {
     /**
-     * Returns the subject on a transparent bitmap of the photo's size, or null if the photo
-     * has no clear subject. Blocks, so call it from a background thread.
+     * Returns what should pass in front of the clock, on a transparent bitmap of the photo's
+     * size, or null if nothing stands out. Combines the subject model with the skyline.
+     * Blocks, so call it from a background thread.
      */
     fun cut(context: Context, photo: Bitmap): Bitmap? {
+        val skyline = skyline(photo)
+        val subject = try {
+            model(context, photo)
+        } catch (error: Exception) {
+            if (skyline == null) throw error
+            Log.w("DepthClock", "Subject model unavailable, using the skyline", error)
+            null
+        }
+        if (skyline == null) return subject
+        if (subject != null) {
+            Canvas(skyline).drawBitmap(subject, 0f, 0f, null)
+        }
+        return skyline
+    }
+
+    /** The parts of the photo in front of the sky, or null if the photo has no sky on top. */
+    fun skyline(photo: Bitmap): Bitmap? {
+        val width = photo.width
+        val height = photo.height
+        val pixels = IntArray(width * height)
+        photo.getPixels(pixels, 0, width, 0, 0, width, height)
+        val mask = Skyline.mask(pixels, width, height) ?: return null
+        for (i in pixels.indices) {
+            pixels[i] = (pixels[i] and 0x00FFFFFF) or ((mask[i].toInt() and 0xFF) shl 24)
+        }
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        result.setPixels(pixels, 0, width, 0, 0, width, height)
+        return result
+    }
+
+    private fun model(context: Context, photo: Bitmap): Bitmap? {
         val segmenter = SubjectSegmentation.getClient(
             SubjectSegmenterOptions.Builder().enableForegroundBitmap().build(),
         )

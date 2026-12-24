@@ -48,6 +48,7 @@ class EditorActivity : Activity() {
     private var previewLayout = 0
     private var redrawQueued = false
     private var busy = false
+    private var showColor: () -> Unit = {}
 
     private lateinit var previewHost: FrameLayout
     private lateinit var status: TextView
@@ -187,6 +188,9 @@ class EditorActivity : Activity() {
         }
         bindColors()
         bindDrag()
+        findViewById<Button>(R.id.auto_arrange).setOnClickListener {
+            if (art.subject == null) toast(R.string.nothing_to_arrange) else autoArrange()
+        }
 
         findViewById<Button>(R.id.set_wallpaper).setOnClickListener { confirmWallpaper() }
         findViewById<Button>(R.id.save).apply {
@@ -245,7 +249,7 @@ class EditorActivity : Activity() {
         val wallpaper = findViewById<TextView>(R.id.wallpaper_color)
         val size = (40 * resources.displayMetrics.density).roundToInt()
         val swatches = mutableListOf<View>()
-        fun select() {
+        showColor = {
             wallpaper.isSelected = design.wallpaperColor
             swatches.forEachIndexed { index, swatch ->
                 val chosen = !design.wallpaperColor && design.color == COLORS[index]
@@ -264,16 +268,16 @@ class EditorActivity : Activity() {
             swatch.contentDescription = getString(R.string.colour_number, index + 1)
             swatch.setOnClickListener {
                 change(design.copy(color = color, wallpaperColor = false))
-                select()
+                showColor()
             }
             row.addView(swatch, ViewGroup.MarginLayoutParams(size, size))
             swatches.add(swatch)
         }
         wallpaper.setOnClickListener {
             change(design.copy(wallpaperColor = true))
-            select()
+            showColor()
         }
-        select()
+        showColor()
     }
 
     /** Dragging the preview moves either the clock or the photo behind it. */
@@ -394,6 +398,15 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
                 if (subject.isFailure) toast(R.string.cut_failed)
             }
         }
+    }
+
+    private fun autoArrange() {
+        design = ClockRenderer.autoArrange(this, design, art, widget)
+        // Show the new values on the controls they changed.
+        findViewById<SeekBar>(R.id.size).progress = ((design.size - 0.2f) / 0.8f * 80).roundToInt()
+        findViewById<SeekBar>(R.id.zoom).progress = ((design.zoom - 1f) / 2f * 100).roundToInt()
+        showColor()
+        redraw()
     }
 
     private fun decode(uri: Uri): Bitmap =

@@ -47,6 +47,11 @@
                     style="@style/Row"
                     android:text="@string/choose_photo" />
 
+                <Button
+                    android:id="@+id/auto_arrange"
+                    style="@style/Row"
+                    android:text="@string/auto_arrange" />
+
                 <Switch
                     android:id="@+id/depth"
                     style="@style/Row"

@@ -7,6 +7,8 @@
     <string name="widget_lock_description">A small clock in your lock screen clock colour</string>
 
     <string name="choose_photo">Choose photo</string>
+    <string name="auto_arrange">Auto arrange</string>
+    <string name="nothing_to_arrange">Choose a photo with a subject or a skyline first.</string>
     <string name="depth_effect">Depth effect</string>
     <string name="show_date">Date</string>
     <string name="drag_hint">Drag the preview to move</string>
@@ -25,7 +27,7 @@
     <string name="colour_wallpaper">Match lock screen wallpaper</string>
     <string name="zoom">Photo zoom</string>
     <string name="blend">Blend with home wallpaper</string>
-    <string name="blend_help">The widget turns see-through, leaving only the clock and the subject. Set this photo as your home wallpaper, then drag the preview (Photo) until it matches where the widget sits. If edges look doubled, adjust wallpaper scale and turn off wallpaper motion effects.</string>
+    <string name="blend_help">The widget turns see-through, leaving only the clock and the subject. Auto arrange picks where on your home screen it should go, usually near the top. Set this photo as your home wallpaper, then drag the preview (Photo) until it matches where the widget sits. If edges look doubled, adjust wallpaper scale and turn off wallpaper motion effects.</string>
     <string name="wallpaper_zoom">Wallpaper scale</string>
     <string name="set_wallpaper">Set as home wallpaper</string>
     <string name="wallpaper_confirm">Replace your home screen wallpaper with this photo?</string>
@@ -38,7 +40,7 @@
 
     <string name="status_working">Finding the subject…</string>
     <string name="status_no_photo">Choose a photo to get the depth effect.</string>
-    <string name="status_no_subject">No clear subject found. Try a photo with a person, pet or object in front.</string>
+    <string name="status_no_subject">Nothing to put in front of the clock. Try a photo with a person, pet, object or skyline.</string>
     <string name="status_hidden">The subject hides most of the time. Move the clock up or make it bigger.</string>
     <string name="photo_failed">That photo could not be opened</string>
     <string name="cut_failed">Subject detection is not ready. Check your connection and choose the photo again.</string>

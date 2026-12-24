@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -52,35 +53,14 @@ object ClockRenderer {
         val height = widget.height * scale
         val stacked = design.layout == ClockLayout.STACKED
 
-        val paint = Paint().apply {
-            typeface = typeface(context, font, weight)
-            fontFeatureSettings = "lnum"
-            textSize = 100f
-        }
-        // All in units of the text size. Fonts differ a lot, so measure rather than assume.
-        val digit = ('0'..'9').maxOf { paint.measureText(it.toString()) } / 100f
-        val lineWidth = if (stacked) 2 * digit else 4 * digit + paint.measureText(":") / 100f
-        val ascent = -paint.fontMetrics.ascent / 100f
-        val line = ascent + paint.fontMetrics.descent / 100f
-        val bounds = Rect().also { paint.getTextBounds("0", 0, 1, it) }
-        val digitHeight = bounds.height() / 100f
-        val advance = STACK_ADVANCE * digitHeight
-        // What is actually visible, without the empty space fonts keep above and below.
-        val inkHeight = if (stacked) digitHeight + advance else digitHeight
-
-        val margin = EDGE * height
-        val dateSize = min(height * 0.085f, width * 0.055f)
-        val dateSpace = if (design.showDate) dateSize * 1.7f else 0f
-        val room = height - 2 * margin - dateSpace
-        val textSize = minOf(
-            Geometry.fitTextSize(design.size * height / inkHeight, lineWidth, width * 0.94f),
-            room / (inkHeight * design.stretch),
-        )
-        val blockHeight = inkHeight * textSize * design.stretch
-        val centreY = (design.clockY * height).coerceIn(
-            margin + dateSpace + blockHeight / 2,
-            max(margin + dateSpace + blockHeight / 2, height - margin - blockHeight / 2),
-        )
+        val clock = measure(context, design, width, height)
+        val textSize = clock.textSize
+        val line = clock.line
+        val advance = clock.advance
+        val blockHeight = clock.blockHeight
+        val centreY = clock.centreY
+        val dateSize = clock.dateSize
+        val dateSpace = clock.dateSpace
         val color = color(context, design)
 
         views.setViewVisibility(R.id.time_row, if (stacked) View.GONE else View.VISIBLE)
@@ -98,7 +78,7 @@ object ClockRenderer {
             (advance - line) * textSize, TypedValue.COMPLEX_UNIT_PX,
         )
         // Offset of the visible digits from the middle of their line boxes.
-        val inkOffset = (ascent - digitHeight / 2 - line / 2) * textSize
+        val inkOffset = (clock.ascent - clock.digitHeight / 2 - line / 2) * textSize
         views.setFloat(R.id.clock, "setTranslationX", (design.clockX - 0.5f) * width)
         views.setFloat(
             R.id.clock, "setTranslationY", centreY - height / 2 - inkOffset * design.stretch,
@@ -135,7 +115,7 @@ object ClockRenderer {
                 val drawn = draw(cutOut, crop, outWidth, outHeight)
                 subject = drawn
                 val toBitmap = outWidth / width
-                val clockWidth = textSize * lineWidth
+                val clockWidth = clock.width
                 val area = Box(
                     (design.clockX * width - clockWidth / 2) * toBitmap,
                     (centreY - blockHeight / 2) * toBitmap,
@@ -150,6 +130,110 @@ object ClockRenderer {
         show(views, R.id.photo, photo)
         show(views, R.id.subject, subject)
         return Rendered(views, hidden)
+    }
+
+    /** Sizes of the clock. [line], [ascent], [digitHeight] and [advance] are per text size. */
+    class ClockSize(
+        val textSize: Float, val width: Float, val blockHeight: Float, val centreY: Float,
+        val line: Float, val ascent: Float, val digitHeight: Float, val advance: Float,
+        val dateSize: Float, val dateSpace: Float, val margin: Float,
+    )
+
+    fun measure(context: Context, design: Design, width: Float, height: Float): ClockSize {
+        val font = ClockFonts.byKey(design.font)
+        val weight = design.weight.coerceIn(0, ClockFonts.WEIGHTS.lastIndex)
+        val stacked = design.layout == ClockLayout.STACKED
+        val paint = Paint().apply {
+            typeface = typeface(context, font, weight)
+            fontFeatureSettings = "lnum"
+            textSize = 100f
+        }
+        // All in units of the text size. Fonts differ a lot, so measure rather than assume.
+        val digit = ('0'..'9').maxOf { paint.measureText(it.toString()) } / 100f
+        val lineWidth = if (stacked) 2 * digit else 4 * digit + paint.measureText(":") / 100f
+        val ascent = -paint.fontMetrics.ascent / 100f
+        val line = ascent + paint.fontMetrics.descent / 100f
+        val bounds = Rect().also { paint.getTextBounds("0", 0, 1, it) }
+        val digitHeight = bounds.height() / 100f
+        val advance = STACK_ADVANCE * digitHeight
+        // What is actually visible, without the empty space fonts keep above and below.
+        val inkHeight = if (stacked) digitHeight + advance else digitHeight
+
+        val margin = EDGE * height
+        val dateSize = min(height * 0.085f, width * 0.055f)
+        val dateSpace = if (design.showDate) dateSize * 1.7f else 0f
+        val room = height - 2 * margin - dateSpace
+        val textSize = minOf(
+            Geometry.fitTextSize(design.size * height / inkHeight, lineWidth, width * 0.94f),
+            room / (inkHeight * design.stretch),
+        )
+        val blockHeight = inkHeight * textSize * design.stretch
+        val highest = margin + dateSpace + blockHeight / 2
+        val centreY = (design.clockY * height)
+            .coerceIn(highest, max(highest, height - margin - blockHeight / 2))
+        return ClockSize(
+            textSize, textSize * lineWidth, blockHeight, centreY,
+            line, ascent, digitHeight, advance, dateSize, dateSpace, margin,
+        )
+    }
+
+    /**
+     * Frames the photo (or, in blend mode, picks the widget's place on screen) and moves the
+     * clock so the top of the foreground passes in front of it.
+     */
+    fun autoArrange(context: Context, design: Design, art: Art, widget: Dimensions): Design {
+        val photo = art.photo ?: return design
+        val subject = art.subject ?: return design
+        val pixels = IntArray(subject.width * subject.height)
+        subject.getPixels(pixels, 0, subject.width, 0, 0, subject.width, subject.height)
+        val opaque = { x: Int, y: Int -> (pixels[y * subject.width + x] ushr 24) > 127 }
+        val top = Arrange.topRow(subject.width, subject.height, opaque) ?: return design
+
+        val start = design.copy(
+            clockX = 0.5f, size = 0.55f, zoom = 1f, focusX = 0.5f, frameX = 0.5f,
+        )
+        val width = widget.width.toFloat()
+        val height = widget.height.toFloat()
+        val clock = measure(context, start.copy(clockY = 0.5f), width, height)
+        val lowestY = (clock.margin + clock.dateSpace + clock.blockHeight / 2) / height
+        val placement = Arrange.place(
+            top,
+            cropAt = { crop(context, start.copy(focusY = it, frameY = it), photo, widget) },
+            clockX = start.clockX,
+            clockWidth = clock.width / width,
+            clockHeight = clock.blockHeight / height,
+            lowestY = lowestY,
+            highestY = max(lowestY, 1 - (clock.margin + clock.blockHeight / 2) / height),
+            // A widget cannot be placed over the status bar.
+            minPosition = if (design.blend) 0.04f else 0f,
+        ) { area -> Geometry.coveredFraction(area, subject.width, subject.height, opaque) }
+
+        val arranged = if (design.blend) {
+            start.copy(frameY = placement.position, clockY = placement.clockY)
+        } else {
+            start.copy(focusY = placement.position, clockY = placement.clockY)
+        }
+        // White, unless the sky behind the clock is too bright for it.
+        val crop = crop(context, arranged, photo, widget)
+        var light = 0f
+        var count = 0
+        for (row in 0 until 8) {
+            for (column in 0 until 16) {
+                val x = crop.left + crop.width *
+                    (arranged.clockX + ((column + 0.5f) / 16 - 0.5f) * clock.width / width)
+                val y = crop.top + crop.height *
+                    (arranged.clockY + ((row + 0.5f) / 8 - 0.5f) * clock.blockHeight / height)
+                if (x < 0 || y < 0 || x >= photo.width || y >= photo.height) continue
+                if (opaque(x.toInt(), y.toInt())) continue
+                light += Color.luminance(photo.getPixel(x.toInt(), y.toInt()))
+                count++
+            }
+        }
+        val bright = count > 0 && light / count > 0.72f
+        return arranged.copy(
+            color = if (bright) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(),
+            wallpaperColor = false,
+        )
     }
 
     fun crop(context: Context, design: Design, photo: Bitmap, widget: Dimensions): Box {

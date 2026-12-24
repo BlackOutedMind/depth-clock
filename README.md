@@ -1,7 +1,7 @@
 # Depth Clock
 
-Clock widgets for Galaxy phones with the iOS depth effect: the subject of your photo sits in
-front of the time.
+Clock widgets for Galaxy phones with the iOS depth effect: the subject of your photo, or the
+skyline, sits in front of the time.
 
 ## Install
 
@@ -11,8 +11,11 @@ If Auto Blocker stops it, turn it off under Settings > Security and privacy for 
 
 ## Use
 
-1. Open Depth Clock and tap **Choose photo**. Photos with a clear person, pet or object work
-   best. The first run may wait while Google Play services downloads the subject model.
+1. Open Depth Clock and tap **Choose photo**. Photos with a clear person, pet or object work,
+   and so do towers, bridges, buildings or mountains against the sky. The first run may wait
+   while Google Play services downloads the subject model.
+   The app then frames the photo and places the clock where its highest point passes in front
+   of the digits. **Auto arrange** does that again after you change things.
 2. Pick font, thickness, size, stretch, layout and colour. Drag the preview to place the
    clock or reframe the photo.
 3. Tap **Add to home screen**. To edit later, long press the widget and open its settings.
@@ -47,7 +50,9 @@ uninstall the app first, which removes your designs. Never commit the keystore.
 ## How it works
 
 A widget stacks: photo, `TextClock`, cut-out subject, date. `TextClock` ticks by itself, so the
-app sets no alarms and runs no service. The subject is found on the phone with ML Kit.
+app sets no alarms and runs no service. The cut-out combines ML Kit's subject model with a
+skyline detector (`Skyline.kt`) that separates whatever stands against the sky. Both run on the
+phone. The skyline detector needs a fairly smooth sky along the top of the picture.
 
 ## Build
 
