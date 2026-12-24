@@ -70,17 +70,42 @@ class DepthClockWidget : AppWidgetProvider() {
         fun update(context: Context, id: Int) {
             val store = DesignStore(context)
             val slot = if (store.exists(id.toString())) id.toString() else DesignStore.DEFAULT
-            val views = ClockRenderer.render(
-                context, store.load(slot), store.art(slot), size(context, id),
-            ).views
+            val design = store.load(slot)
+            val backdrop = if (design.blend) store.backdrop(slot) else null
+            val views: RemoteViews
+            val tap: Intent
+            if (design.blend && backdrop == null) {
+                // Waiting for a screenshot. Tapping the frame opens the app for it.
+                views = RemoteViews(context.packageName, R.layout.calibration)
+                tap = Intent(context, EditorActivity::class.java)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            } else {
+                val art = backdrop ?: store.art(slot)
+                val screen = backdrop?.photo
+                val size = if (screen != null) Dimensions(screen.width, screen.height)
+                else size(context, id)
+                views = ClockRenderer.render(context, design, art, size).views
+                tap = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+            }
             views.setOnClickPendingIntent(
                 android.R.id.background,
                 PendingIntent.getActivity(
-                    context, 0, Intent(AlarmClock.ACTION_SHOW_ALARMS),
-                    PendingIntent.FLAG_IMMUTABLE,
+                    context, id, tap,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
             AppWidgetManager.getInstance(context).updateAppWidget(id, views)
+        }
+
+        /** A placed see-through widget that still needs its screenshot, if there is one. */
+        fun waitingForScreenshot(context: Context): Int? {
+            val store = DesignStore(context)
+            return AppWidgetManager.getInstance(context).getAppWidgetIds(component(context))
+                .lastOrNull {
+                    val slot = it.toString()
+                    store.exists(slot) && store.load(slot).blend && store.backdrop(slot) == null
+                }
         }
     }
 }

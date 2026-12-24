@@ -18,13 +18,9 @@ data class Design(
     val clockY: Float = 0.45f,
     val showDate: Boolean = true,
     val depth: Boolean = true,
-    /** Transparent widget that lines up with the same photo used as home wallpaper. */
+    /** See-through widget, aligned with the home wallpaper from a screenshot. */
     val blend: Boolean = false,
     val focusX: Float = 0.5f,
     val focusY: Float = 0.5f,
     val zoom: Float = 1f,
-    /** Where the widget sits on the home screen (blend mode only). */
-    val frameX: Float = 0.5f,
-    val frameY: Float = 0.1f,
-    val wallpaperZoom: Float = 1f,
 )

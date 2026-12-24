@@ -222,19 +222,16 @@
                     style="@style/Heading"
                     android:text="@string/blend_help" />
 
-                <TextView
-                    style="@style/Heading"
-                    android:text="@string/wallpaper_zoom" />
-
-                <SeekBar
-                    android:id="@+id/wallpaper_zoom"
-                    android:contentDescription="@string/wallpaper_zoom"
-                    style="@style/Row" />
+                <Button
+                    android:id="@+id/choose_screenshot"
+                    style="@style/Row"
+                    android:text="@string/choose_screenshot" />
 
                 <Button
-                    android:id="@+id/set_wallpaper"
+                    android:id="@+id/show_frame"
                     style="@style/Row"
-                    android:text="@string/set_wallpaper" />
+                    android:text="@string/show_frame"
+                    android:visibility="gone" />
 
                 </LinearLayout>
 

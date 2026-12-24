@@ -125,6 +125,28 @@ class RenderTest {
         assertTrue("$date $digits $withDate", date.last < digits.first)
     }
 
+    @Test
+    fun theDateNeverTouchesTheDigits() {
+        for (font in ClockFonts.ALL) {
+            for (layout in ClockLayout.entries) {
+                for (stretch in listOf(1f, 2f)) {
+                    val design = Design(
+                        font = font.key, layout = layout, stretch = stretch,
+                        blend = true, depth = false,
+                    )
+                    val root = inflate(design, art())
+                    root.findViewById<View>(R.id.clock).visibility = View.INVISIBLE
+                    val date = inkRows(draw(root))
+                    root.findViewById<View>(R.id.clock).visibility = View.VISIBLE
+                    root.findViewById<View>(R.id.date_group).visibility = View.INVISIBLE
+                    val digits = inkRows(draw(root))
+                    val label = "${font.key} $layout $stretch $date $digits"
+                    assertTrue(label, date.first > 0 && date.last + 4 < digits.first)
+                }
+            }
+        }
+    }
+
     private fun draw(view: View) =
         Bitmap.createBitmap(widget.width, widget.height, Bitmap.Config.ARGB_8888)
             .also { view.draw(Canvas(it)) }
@@ -149,7 +171,7 @@ class RenderTest {
     fun designSurvivesSaving() {
         val design = Design(
             font = "oswald", weight = 3, layout = ClockLayout.STACKED, stretch = 1.5f,
-            blend = true, frameY = 0.75f, color = Color.RED,
+            blend = true, color = Color.RED,
         )
         val store = DesignStore(context)
         store.save("7", design)

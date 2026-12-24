@@ -59,41 +59,57 @@ object ClockRenderer {
         val advance = clock.advance
         val blockHeight = clock.blockHeight
         val centreY = clock.centreY
-        val dateSize = clock.dateSize
-        val dateSpace = clock.dateSpace
         val color = color(context, design)
 
         views.setViewVisibility(R.id.time_row, if (stacked) View.GONE else View.VISIBLE)
         for (id in intArrayOf(R.id.time_hour, R.id.time_minute)) {
             views.setViewVisibility(id, if (stacked) View.VISIBLE else View.GONE)
         }
+        val lineHeight = ceil(line * textSize)
         for (id in intArrayOf(R.id.time_row, R.id.time_hour, R.id.time_minute)) {
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, textSize)
             views.setTextColor(id, color)
             // A fixed height, so tall line boxes are centred instead of squeezed.
-            views.setViewLayoutHeight(id, ceil(line * textSize), TypedValue.COMPLEX_UNIT_PX)
+            views.setViewLayoutHeight(id, lineHeight, TypedValue.COMPLEX_UNIT_PX)
         }
+        val overlap = (advance - line) * textSize
         views.setViewLayoutMargin(
-            R.id.time_minute, RemoteViews.MARGIN_TOP,
-            (advance - line) * textSize, TypedValue.COMPLEX_UNIT_PX,
+            R.id.time_minute, RemoteViews.MARGIN_TOP, overlap, TypedValue.COMPLEX_UNIT_PX,
         )
-        // Offset of the visible digits from the middle of their line boxes.
-        val inkOffset = (clock.ascent - clock.digitHeight / 2 - line / 2) * textSize
-        views.setFloat(R.id.clock, "setTranslationX", (design.clockX - 0.5f) * width)
-        views.setFloat(
-            R.id.clock, "setTranslationY", centreY - height / 2 - inkOffset * design.stretch,
-        )
-        views.setFloat(R.id.clock, "setScaleY", design.stretch)
 
-        views.setViewVisibility(R.id.date_group, if (design.showDate) View.VISIBLE else View.GONE)
         val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd")
         views.setCharSequence(R.id.date, "setFormat12Hour", pattern)
         views.setCharSequence(R.id.date, "setFormat24Hour", pattern)
-        views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_PX, dateSize)
+        views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_PX, clock.dateSize)
         views.setTextColor(R.id.date, color)
-        val dateY = centreY - blockHeight / 2 - dateSpace / 2
-        views.setFloat(R.id.date_group, "setTranslationX", (design.clockX - 0.5f) * width)
-        views.setFloat(R.id.date_group, "setTranslationY", dateY - height / 2)
+        val dateShown = if (design.showDate) View.VISIBLE else View.GONE
+        views.setViewVisibility(R.id.date_group, dateShown)
+        views.setViewVisibility(R.id.date_space, dateShown)
+        for (id in intArrayOf(R.id.date, R.id.date_space)) {
+            views.setViewLayoutHeight(id, clock.dateHeight, TypedValue.COMPLEX_UNIT_PX)
+            views.setViewLayoutMargin(
+                id, RemoteViews.MARGIN_BOTTOM, -clock.datePull, TypedValue.COMPLEX_UNIT_PX,
+            )
+        }
+        views.setViewLayoutHeight(
+            R.id.time_space,
+            if (stacked) 2 * lineHeight + overlap else lineHeight,
+            TypedValue.COMPLEX_UNIT_PX,
+        )
+
+        // Offset of the visible digits from the middle of the column.
+        val dateRows = if (design.showDate) clock.dateHeight - clock.datePull else 0f
+        val inkOffset = dateRows / 2 +
+            (clock.ascent - clock.digitHeight / 2 - line / 2) * textSize
+        val shiftX = (design.clockX - 0.5f) * width
+        val shiftY = centreY - height / 2 - inkOffset * design.stretch
+        for (id in intArrayOf(R.id.clock, R.id.date_group)) {
+            views.setFloat(id, "setTranslationX", shiftX)
+            views.setFloat(id, "setTranslationY", shiftY)
+            views.setFloat(id, "setScaleY", design.stretch)
+        }
+        // Stretching applies to the digits, not to the date's letters.
+        views.setFloat(R.id.date, "setScaleY", 1 / design.stretch)
 
         val transparent = design.blend && !preview
         if (transparent) views.setInt(android.R.id.background, "setBackgroundResource", 0)
@@ -103,7 +119,7 @@ object ClockRenderer {
         var hidden = 0f
         val source = art.photo
         if (source != null) {
-            val crop = crop(context, design, source, widget)
+            val crop = crop(design, source, widget)
             val screen = screen(context)
             val (outWidth, outHeight) = Geometry.limitPixels(
                 width.toInt(), height.toInt(),
@@ -136,7 +152,9 @@ object ClockRenderer {
     class ClockSize(
         val textSize: Float, val width: Float, val blockHeight: Float, val centreY: Float,
         val line: Float, val ascent: Float, val digitHeight: Float, val advance: Float,
-        val dateSize: Float, val dateSpace: Float, val margin: Float,
+        val dateSize: Float, val dateHeight: Float, val datePull: Float,
+        /** Room the date needs above the digits. */
+        val dateSpace: Float, val margin: Float,
     )
 
     fun measure(context: Context, design: Design, width: Float, height: Float): ClockSize {
@@ -161,19 +179,26 @@ object ClockRenderer {
 
         val margin = EDGE * height
         val dateSize = min(height * 0.085f, width * 0.055f)
-        val dateSpace = if (design.showDate) dateSize * 1.7f else 0f
-        val room = height - 2 * margin - dateSpace
+        paint.textSize = dateSize
+        val dateHeight = ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
+        // The date may move into the empty top of the digits' line box, but only half way,
+        // in case the phone draws the font a little differently.
+        val empty = max(0f, ascent - digitHeight)
+        val kept = if (design.showDate) empty / 2 else 0f
+        val dateFixed = if (design.showDate) (design.stretch + 1) * dateHeight / 2 else 0f
         val textSize = minOf(
             Geometry.fitTextSize(design.size * height / inkHeight, lineWidth, width * 0.94f),
-            room / (inkHeight * design.stretch),
+            (height - 2 * margin - dateFixed) / ((inkHeight + kept) * design.stretch),
         )
+        val datePull = empty / 2 * textSize
+        val dateSpace = kept * textSize * design.stretch + dateFixed
         val blockHeight = inkHeight * textSize * design.stretch
         val highest = margin + dateSpace + blockHeight / 2
         val centreY = (design.clockY * height)
             .coerceIn(highest, max(highest, height - margin - blockHeight / 2))
         return ClockSize(
-            textSize, textSize * lineWidth, blockHeight, centreY,
-            line, ascent, digitHeight, advance, dateSize, dateSpace, margin,
+            textSize, textSize * lineWidth, blockHeight, centreY, line, ascent, digitHeight,
+            advance, dateSize, dateHeight, datePull, dateSpace, margin,
         )
     }
 
@@ -189,32 +214,24 @@ object ClockRenderer {
         val opaque = { x: Int, y: Int -> (pixels[y * subject.width + x] ushr 24) > 127 }
         val top = Arrange.topRow(subject.width, subject.height, opaque) ?: return design
 
-        val start = design.copy(
-            clockX = 0.5f, size = 0.55f, zoom = 1f, focusX = 0.5f, frameX = 0.5f,
-        )
+        val start = design.copy(clockX = 0.5f, size = 0.55f, zoom = 1f, focusX = 0.5f)
         val width = widget.width.toFloat()
         val height = widget.height.toFloat()
         val clock = measure(context, start.copy(clockY = 0.5f), width, height)
         val lowestY = (clock.margin + clock.dateSpace + clock.blockHeight / 2) / height
         val placement = Arrange.place(
             top,
-            cropAt = { crop(context, start.copy(focusY = it, frameY = it), photo, widget) },
+            cropAt = { crop(start.copy(focusY = it), photo, widget) },
             clockX = start.clockX,
             clockWidth = clock.width / width,
             clockHeight = clock.blockHeight / height,
             lowestY = lowestY,
             highestY = max(lowestY, 1 - (clock.margin + clock.blockHeight / 2) / height),
-            // A widget cannot be placed over the status bar.
-            minPosition = if (design.blend) 0.04f else 0f,
         ) { area -> Geometry.coveredFraction(area, subject.width, subject.height, opaque) }
 
-        val arranged = if (design.blend) {
-            start.copy(frameY = placement.position, clockY = placement.clockY)
-        } else {
-            start.copy(focusY = placement.position, clockY = placement.clockY)
-        }
+        val arranged = start.copy(focusY = placement.position, clockY = placement.clockY)
         // White, unless the sky behind the clock is too bright for it.
-        val crop = crop(context, arranged, photo, widget)
+        val crop = crop(arranged, photo, widget)
         var light = 0f
         var count = 0
         for (row in 0 until 8) {
@@ -236,17 +253,12 @@ object ClockRenderer {
         )
     }
 
-    fun crop(context: Context, design: Design, photo: Bitmap, widget: Dimensions): Box {
-        if (!design.blend) {
-            return Geometry.coverCrop(
-                photo.width, photo.height, widget.width.toFloat() / widget.height,
-                design.zoom, design.focusX, design.focusY,
-            )
-        }
-        val screen = screen(context)
-        return Geometry.blendCrop(
-            photo.width, photo.height, screen.width, screen.height,
-            widget.width, widget.height, design.frameX, design.frameY, design.wallpaperZoom,
+    /** In blend mode the photo already is the screen area behind the widget. */
+    fun crop(design: Design, photo: Bitmap, widget: Dimensions): Box {
+        if (design.blend) return Box(0f, 0f, photo.width.toFloat(), photo.height.toFloat())
+        return Geometry.coverCrop(
+            photo.width, photo.height, widget.width.toFloat() / widget.height,
+            design.zoom, design.focusX, design.focusY,
         )
     }
 

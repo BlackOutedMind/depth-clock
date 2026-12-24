@@ -33,31 +33,6 @@ object Geometry {
         )
     }
 
-    /**
-     * The part of the photo that lies behind a widget when the photo is the home wallpaper.
-     * [frameX] and [frameY] place the widget inside the space left free on the screen.
-     */
-    fun blendCrop(
-        photoWidth: Int, photoHeight: Int,
-        screenWidth: Int, screenHeight: Int,
-        widgetWidth: Int, widgetHeight: Int,
-        frameX: Float, frameY: Float, wallpaperZoom: Float,
-    ): Box {
-        val wallpaper = coverCrop(
-            photoWidth, photoHeight, screenWidth.toFloat() / screenHeight, wallpaperZoom,
-        )
-        val x = frameX.coerceIn(0f, 1f) * max(0, screenWidth - widgetWidth)
-        val y = frameY.coerceIn(0f, 1f) * max(0, screenHeight - widgetHeight)
-        val perPixelX = wallpaper.width / screenWidth
-        val perPixelY = wallpaper.height / screenHeight
-        return Box(
-            wallpaper.left + x * perPixelX,
-            wallpaper.top + y * perPixelY,
-            widgetWidth * perPixelX,
-            widgetHeight * perPixelY,
-        )
-    }
-
     /** Shrinks a text size until the line fits. [widthPerPx] is the line width at size 1. */
     fun fitTextSize(wanted: Float, widthPerPx: Float, available: Float): Float =
         if (widthPerPx <= 0f) wanted else min(wanted, available / widthPerPx)

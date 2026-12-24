@@ -41,6 +41,25 @@ class DesignStore(context: Context) {
         }
     }
 
+    /** What a screenshot showed behind a see-through widget, or null if not aligned yet. */
+    fun backdrop(slot: String): Art? = read(slot, BACKDROP)?.let { Art(it, read(slot, CUT_OUT)) }
+
+    fun putBackdrop(slot: String, art: Art) {
+        clearBackdrop(slot)
+        val images = listOf(BACKDROP to art.photo, CUT_OUT to art.subject)
+        for ((name, bitmap) in images) {
+            if (bitmap == null) continue
+            File(folder(slot), name).outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
+    fun clearBackdrop(slot: String) {
+        File(root, "$slot/$BACKDROP").delete()
+        File(root, "$slot/$CUT_OUT").delete()
+    }
+
     fun copy(from: String, to: String) {
         if (from == to) return
         delete(to)
@@ -65,6 +84,8 @@ class DesignStore(context: Context) {
         private const val DESIGN = "design.json"
         private const val PHOTO = "photo.jpg"
         private const val SUBJECT = "subject.png"
+        private const val BACKDROP = "backdrop.png"
+        private const val CUT_OUT = "cutout.png"
 
         fun toJson(d: Design): JSONObject = JSONObject()
             .put("font", d.font).put("weight", d.weight).put("color", d.color)
@@ -74,8 +95,6 @@ class DesignStore(context: Context) {
             .put("showDate", d.showDate).put("depth", d.depth).put("blend", d.blend)
             .put("focusX", d.focusX.toDouble()).put("focusY", d.focusY.toDouble())
             .put("zoom", d.zoom.toDouble())
-            .put("frameX", d.frameX.toDouble()).put("frameY", d.frameY.toDouble())
-            .put("wallpaperZoom", d.wallpaperZoom.toDouble())
 
         fun fromJson(json: JSONObject): Design {
             val d = Design()
@@ -98,9 +117,6 @@ class DesignStore(context: Context) {
                 focusX = float("focusX", d.focusX),
                 focusY = float("focusY", d.focusY),
                 zoom = float("zoom", d.zoom),
-                frameX = float("frameX", d.frameX),
-                frameY = float("frameY", d.frameY),
-                wallpaperZoom = float("wallpaperZoom", d.wallpaperZoom),
             )
         }
     }

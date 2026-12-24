@@ -20,10 +20,17 @@ If Auto Blocker stops it, turn it off under Settings > Security and privacy for 
    clock or reframe the photo.
 3. Tap **Add to home screen**. To edit later, long press the widget and open its settings.
 
-**Blend with home wallpaper** makes the widget see-through, so the depth effect seems to be
-part of your wallpaper. Set the same photo as home wallpaper (the app has a button), then drag
-with **Photo** selected until the edges line up. This is aligned by hand: an app cannot ask
-where its widget is on screen.
+**Blend with home wallpaper** makes the widget see-through, so the depth effect looks like
+part of your wallpaper. Android does not tell an app where its widget is or how the wallpaper
+is cropped, so the app reads both from a screenshot:
+
+1. Turn the switch on and save the widget. It shows a pink frame.
+2. Move or resize it so the top of your subject is inside the frame.
+3. Take a screenshot of that home screen and do not crop it.
+4. Open Depth Clock again and choose the screenshot, then save.
+
+Repeat this if you move or resize the widget, change wallpaper, or switch dark mode and your
+phone dims the wallpaper. Turn wallpaper motion effects off.
 
 **Lock screen:** add **Lock screen clock** from the lock screen's widget picker.
 

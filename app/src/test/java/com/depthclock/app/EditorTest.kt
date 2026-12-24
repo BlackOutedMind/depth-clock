@@ -2,8 +2,11 @@ package com.depthclock.app
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.net.Uri
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -18,13 +21,16 @@ import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.RemoteViews
 import android.widget.Switch
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.util.concurrent.InlineExecutorService
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -35,6 +41,12 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class EditorTest {
     private val context get() = RuntimeEnvironment.getApplication()
+    private val realWorker = editorWorker
+
+    @After
+    fun restoreWorker() {
+        editorWorker = realWorker
+    }
 
     @Test
     fun setupScreenShowsThePreviewAndSavesTheWidget() {
@@ -63,6 +75,55 @@ class EditorTest {
         assertEquals("oswald", saved.font)
         assertEquals(ClockLayout.STACKED, saved.layout)
         assertEquals(false, saved.showDate)
+    }
+
+    @Test
+    fun aScreenshotAlignsTheWidgetThatIsWaiting() {
+        // Robolectric's native image code cannot start up on a background thread.
+        editorWorker = { InlineExecutorService() }
+        val store = DesignStore(context)
+        store.save("42", Design(blend = true))
+        // A placed widget, opened from the app icon afterwards.
+        val provider = AppWidgetProviderInfo().apply {
+            provider = DepthClockWidget.component(context)
+        }
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(42, provider)
+        val activity = Robolectric.buildActivity(EditorActivity::class.java).setup().get()
+        idle()
+
+        val screenshot = File(context.cacheDir, "screenshot.png")
+        screenshot.outputStream().use {
+            framedScreen().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        activity.findViewById<Button>(R.id.choose_screenshot).performClick()
+        val request = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(
+            request.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(screenshot)),
+        )
+        val save = activity.findViewById<Button>(R.id.save)
+        idle()
+        save.performClick()
+        idle()
+
+        val saved = store.backdrop("42")!!
+        assertEquals(1000, saved.photo!!.width)
+        assertEquals(500, saved.photo!!.height)
+        // New widgets must not inherit another widget's place on screen.
+        assertNull(store.backdrop(DesignStore.DEFAULT))
+    }
+
+    /** A sky with a tower, and a widget's pink frame drawn where it would sit. */
+    private fun framedScreen(): Bitmap {
+        val bitmap = Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(180, 195, 215))
+        val paint = Paint().apply { color = Color.rgb(130, 50, 35) }
+        canvas.drawRect(200f, 480f, 380f, 2400f, paint)
+        paint.color = Color.MAGENTA
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 14f
+        canvas.drawRect(47f, 207f, 1033f, 693f, paint)
+        return bitmap
     }
 
     @Test

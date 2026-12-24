@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown until the widget is aligned from a screenshot. Nothing but the frame, so the
+     wallpaper inside it can be read back. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/marker"
+    android:contentDescription="@string/status_calibrate" />

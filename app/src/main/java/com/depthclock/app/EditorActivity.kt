@@ -2,13 +2,13 @@ package com.depthclock.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.PendingIntent
-import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -27,10 +27,14 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/** Where the editor does its slow work. Tests run it on their own thread. */
+internal var editorWorker: () -> ExecutorService = Executors::newSingleThreadExecutor
 
 /**
  * The app's only screen, also used to set up a widget. The options follow Samsung's lock
@@ -38,11 +42,12 @@ import kotlin.math.roundToInt
  */
 @SuppressLint("UseSwitchCompatOrMaterialCode")
 class EditorActivity : Activity() {
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = editorWorker()
     private lateinit var store: DesignStore
     private lateinit var design: Design
     private lateinit var widget: Dimensions
     private var art = Art(null, null)
+    private var backdrop: Art? = null
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var preview: View? = null
     private var previewLayout = 0
@@ -58,9 +63,13 @@ class EditorActivity : Activity() {
         setContentView(R.layout.activity_editor)
         padForSystemBars()
 
-        widgetId = intent.getIntExtra(
-            AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
-        )
+        // Opened from the app icon while a widget waits for its screenshot: edit that one.
+        widgetId = savedInstanceState?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID)
+            ?: intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
+            ).takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+            ?: DepthClockWidget.waitingForScreenshot(this)
+            ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (isWidgetSetup()) setResult(RESULT_CANCELED, resultData())
 
         store = DesignStore(this)
@@ -71,6 +80,7 @@ class EditorActivity : Activity() {
         }
         design = store.load(DesignStore.EDITING)
         art = store.art(DesignStore.EDITING)
+        backdrop = store.backdrop(DesignStore.EDITING)
         widget = if (isWidgetSetup()) DepthClockWidget.size(this, widgetId)
         else DepthClockWidget.defaultSize(this)
 
@@ -81,6 +91,11 @@ class EditorActivity : Activity() {
             if (right - left != oldRight - oldLeft) redraw()
         }
         redraw()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
     }
 
     override fun onPause() {
@@ -120,12 +135,24 @@ class EditorActivity : Activity() {
         }
     }
 
+    /** What the preview shows: the screenshot area once a see-through widget is aligned. */
+    private fun shownArt() = backdrop?.takeIf { design.blend } ?: art
+
+    private fun shownSize(): Dimensions {
+        val screen = backdrop?.photo
+        return if (design.blend && screen != null) Dimensions(screen.width, screen.height)
+        else widget
+    }
+
     private fun drawPreview() {
         val available = previewHost.width - previewHost.paddingLeft - previewHost.paddingRight
         if (available <= 0) return
+        val size = shownSize()
         val maxHeight = resources.displayMetrics.heightPixels * 0.34f
-        val scale = min(available.toFloat() / widget.width, maxHeight / widget.height)
-        val rendered = ClockRenderer.render(this, design, art, widget, scale, preview = true)
+        val scale = min(available.toFloat() / size.width, maxHeight / size.height)
+        // Without a screenshot, a see-through widget is previewed over the chosen photo.
+        val shown = if (design.blend && backdrop == null) design.copy(blend = false) else design
+        val rendered = ClockRenderer.render(this, shown, shownArt(), size, scale, preview = true)
 
         val current = preview
         if (current != null && previewLayout == rendered.views.layoutId) {
@@ -138,25 +165,33 @@ class EditorActivity : Activity() {
             previewLayout = rendered.views.layoutId
         }
         preview?.layoutParams = FrameLayout.LayoutParams(
-            (widget.width * scale).roundToInt(), (widget.height * scale).roundToInt(),
+            (size.width * scale).roundToInt(), (size.height * scale).roundToInt(),
             android.view.Gravity.CENTER_HORIZONTAL,
         )
 
         status.text = when {
             busy -> getString(R.string.status_working)
+            design.blend && backdrop == null -> getString(R.string.status_calibrate)
+            design.blend && design.depth && backdrop?.subject == null ->
+                getString(R.string.status_no_overlap)
+            design.blend -> if (rendered.hiddenFraction > 0.5f) {
+                getString(R.string.status_hidden)
+            } else {
+                ""
+            }
             art.photo == null -> getString(R.string.status_no_photo)
             design.depth && art.subject == null -> getString(R.string.status_no_subject)
             rendered.hiddenFraction > 0.5f -> getString(R.string.status_hidden)
             else -> ""
         }
         status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.show_frame).visibility =
+            if (backdrop != null) View.VISIBLE else View.GONE
     }
 
     private fun bindControls() {
         findViewById<Button>(R.id.choose_photo).setOnClickListener {
-            startActivityForResult(
-                Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"), PICK_PHOTO,
-            )
+            pick(PICK_PHOTO)
         }
         bindSwitch(R.id.depth, design.depth) { change(design.copy(depth = it)) }
         bindSwitch(R.id.show_date, design.showDate) { change(design.copy(showDate = it)) }
@@ -174,9 +209,6 @@ class EditorActivity : Activity() {
         bindSlider(R.id.size, 0.2f, 1f, 80, design.size) { change(design.copy(size = it)) }
         bindSlider(R.id.stretch, 1f, 2f, 50, design.stretch) { change(design.copy(stretch = it)) }
         bindSlider(R.id.zoom, 1f, 3f, 100, design.zoom) { change(design.copy(zoom = it)) }
-        bindSlider(R.id.wallpaper_zoom, 1f, 1.3f, 60, design.wallpaperZoom) {
-            change(design.copy(wallpaperZoom = it))
-        }
 
         val layouts = findViewById<RadioGroup>(R.id.layout_group)
         layouts.check(
@@ -189,14 +221,34 @@ class EditorActivity : Activity() {
         bindColors()
         bindDrag()
         findViewById<Button>(R.id.auto_arrange).setOnClickListener {
-            if (art.subject == null) toast(R.string.nothing_to_arrange) else autoArrange()
+            if (shownArt().subject == null) toast(R.string.nothing_to_arrange) else autoArrange()
         }
 
-        findViewById<Button>(R.id.set_wallpaper).setOnClickListener { confirmWallpaper() }
+        findViewById<Button>(R.id.choose_screenshot).setOnClickListener {
+            // The widget may have been added since this screen was opened.
+            if (!isWidgetSetup()) {
+                DepthClockWidget.waitingForScreenshot(this)?.let {
+                    widgetId = it
+                    findViewById<Button>(R.id.save).setText(R.string.save)
+                }
+            }
+            if (isWidgetSetup()) pick(PICK_SCREENSHOT) else toast(R.string.add_first)
+        }
+        findViewById<Button>(R.id.show_frame).setOnClickListener {
+            store.clearBackdrop(DesignStore.EDITING)
+            backdrop = null
+            redraw()
+        }
         findViewById<Button>(R.id.save).apply {
             setText(if (isWidgetSetup()) R.string.save else R.string.add_to_home)
             setOnClickListener { save() }
         }
+    }
+
+    private fun pick(request: Int) {
+        startActivityForResult(
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"), request,
+        )
     }
 
     private fun bindSwitch(id: Int, value: Boolean, onChange: (Boolean) -> Unit) {
@@ -311,24 +363,15 @@ class EditorActivity : Activity() {
 
     private fun dragPhoto(dx: Float, dy: Float) {
         val photo = art.photo ?: return
-        val crop = ClockRenderer.crop(this, design, photo, widget)
-        if (design.blend) {
-            // The photo is fixed to the screen here, so dragging moves the widget over it.
-            val screen = ClockRenderer.screen(this)
-            val freeX = max(1, screen.width - widget.width)
-            val freeY = max(1, screen.height - widget.height)
-            change(design.copy(
-                frameX = (design.frameX - dx * widget.width / freeX).coerceIn(0f, 1f),
-                frameY = (design.frameY - dy * widget.height / freeY).coerceIn(0f, 1f),
-            ))
-        } else {
-            val freeX = max(1f, photo.width - crop.width)
-            val freeY = max(1f, photo.height - crop.height)
-            change(design.copy(
-                focusX = (design.focusX - dx * crop.width / freeX).coerceIn(0f, 1f),
-                focusY = (design.focusY - dy * crop.height / freeY).coerceIn(0f, 1f),
-            ))
-        }
+        // An aligned photo is fixed to the screen.
+        if (design.blend && backdrop != null) return
+        val crop = ClockRenderer.crop(design.copy(blend = false), photo, widget)
+        val freeX = max(1f, photo.width - crop.width)
+        val freeY = max(1f, photo.height - crop.height)
+        change(design.copy(
+            focusX = (design.focusX - dx * crop.width / freeX).coerceIn(0f, 1f),
+            focusY = (design.focusY - dy * crop.height / freeY).coerceIn(0f, 1f),
+        ))
     }
 
     private fun showBlendOptions() {
@@ -338,35 +381,12 @@ class EditorActivity : Activity() {
             if (design.blend) View.GONE else View.VISIBLE
     }
 
-    private fun confirmWallpaper() {
-        val photo = art.photo ?: return toast(R.string.status_no_photo)
-        AlertDialog.Builder(this)
-            .setMessage(R.string.wallpaper_confirm)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.replace) { _, _ -> applyWallpaper(photo) }
-            .show()
-    }
-
-    private fun applyWallpaper(photo: Bitmap) {
-        val screen = ClockRenderer.screen(this)
-        worker.execute {
-            val ok = runCatching {
-                val crop = Geometry.coverCrop(
-                    photo.width, photo.height, screen.width.toFloat() / screen.height,
-                )
-                WallpaperManager.getInstance(this).setBitmap(
-                    ClockRenderer.draw(photo, crop, screen.width, screen.height),
-                    null, true, WallpaperManager.FLAG_SYSTEM,
-                )
-            }.isSuccess
-            runOnUiThread { toast(if (ok) R.string.wallpaper_set else R.string.wallpaper_failed) }
-        }
-    }
-
     @Deprecated("The framework photo picker reports through this callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data
-        if (requestCode == PICK_PHOTO && resultCode == RESULT_OK && uri != null) load(uri)
+        if (resultCode != RESULT_OK || uri == null) return
+        if (requestCode == PICK_PHOTO) load(uri)
+        if (requestCode == PICK_SCREENSHOT) align(uri)
     }
 
     private fun load(uri: Uri) {
@@ -400,8 +420,41 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
         }
     }
 
+    /** Reads the wallpaper behind the widget from a screenshot showing its frame. */
+    private fun align(uri: Uri) {
+        setBusy(true)
+        worker.execute {
+            val found = runCatching {
+                // Full size and in sRGB: every pixel has to line up with the screen.
+                val options = BitmapFactory.Options().apply {
+                    inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+                }
+                val screenshot = contentResolver.openInputStream(uri)!!.use {
+                    BitmapFactory.decodeStream(it, null, options)!!
+                }
+                Calibrator.read(applicationContext, screenshot)
+            }.onFailure { Log.w("DepthClock", "Could not read the screenshot", it) }
+            val result = found.getOrNull()
+            if (isDestroyed) return@execute
+            result?.let { store.putBackdrop(DesignStore.EDITING, it) }
+            runOnUiThread {
+                if (result != null) {
+                    backdrop = result
+                    autoArrange()
+                } else {
+                    toast(if (found.isFailure) R.string.photo_failed else R.string.no_frame)
+                }
+                setBusy(false)
+            }
+        }
+    }
+
     private fun autoArrange() {
-        design = ClockRenderer.autoArrange(this, design, art, widget)
+        // Without a screenshot the preview is the photo, so arrange it as one.
+        val blend = design.blend
+        val shown = if (blend && backdrop == null) design.copy(blend = false) else design
+        design = ClockRenderer.autoArrange(this, shown, shownArt(), shownSize())
+            .copy(blend = blend)
         // Show the new values on the controls they changed.
         findViewById<SeekBar>(R.id.size).progress = ((design.size - 0.2f) / 0.8f * 80).roundToInt()
         findViewById<SeekBar>(R.id.zoom).progress = ((design.zoom - 1f) / 2f * 100).roundToInt()
@@ -431,11 +484,17 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
     private fun save() {
         store.save(DesignStore.EDITING, design)
         store.copy(DesignStore.EDITING, DesignStore.DEFAULT)
+        // An alignment belongs to one widget's place on screen.
+        store.clearBackdrop(DesignStore.DEFAULT)
         if (isWidgetSetup()) {
             store.copy(DesignStore.EDITING, widgetId.toString())
             val context = applicationContext
             val id = widgetId
-            worker.execute { DepthClockWidget.update(context, id) }
+            worker.execute {
+                runCatching { DepthClockWidget.update(context, id) }
+                    .onFailure { Log.e("DepthClock", "Widget update failed", it) }
+            }
+            if (design.blend && backdrop == null) toast(R.string.now_screenshot)
             setResult(RESULT_OK, resultData())
             finish()
             return
@@ -455,6 +514,7 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
 
     private companion object {
         const val PICK_PHOTO = 1
+        const val PICK_SCREENSHOT = 2
         const val MAX_PHOTO_SIDE = 2400
         val COLORS = intArrayOf(
             0xFFFFFFFF.toInt(), 0xFF111111.toInt(), 0xFFF6E7C8.toInt(), 0xFFFFB4A2.toInt(),

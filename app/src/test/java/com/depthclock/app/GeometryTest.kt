@@ -16,16 +16,6 @@ class GeometryTest {
     }
 
     @Test
-    fun blendCropMatchesTheWallpaperUnderTheWidget() {
-        // Photo at exactly twice the screen size: one screen pixel is two photo pixels.
-        val crop = Geometry.blendCrop(2160, 4680, 1080, 2340, 1000, 500, 0.5f, 0.25f, 1f)
-        assertEquals(80f, crop.left, 0.01f)
-        assertEquals(920f, crop.top, 0.01f)
-        assertEquals(2000f, crop.width, 0.01f)
-        assertEquals(1000f, crop.height, 0.01f)
-    }
-
-    @Test
     fun textShrinksOnlyWhenTooWide() {
         assertEquals(100f, Geometry.fitTextSize(100f, 2f, 300f), 0f)
         assertEquals(150f, Geometry.fitTextSize(200f, 2f, 300f), 0f)
