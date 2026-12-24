@@ -5,8 +5,8 @@ front of the time.
 
 ## Install
 
-Build the APK (see [Build](#build)), copy `app/build/outputs/apk/debug/app-debug.apk` to the
-phone, open it in My Files and allow installing from that source.
+Get `DepthClock.apk` from [the latest build](#automatic-builds), open it in My Files and allow
+installing from that source.
 If Auto Blocker stops it, turn it off under Settings > Security and privacy for the install.
 
 ## Use
@@ -23,6 +23,17 @@ with **Photo** selected until the edges line up. This is aligned by hand: an app
 where its widget is on screen.
 
 **Lock screen:** add **Lock screen clock** from the lock screen's widget picker.
+
+## Automatic builds
+
+Every push runs the tests and builds the APK. To download it, sign in to GitHub, open the
+**Actions** tab, pick the newest **Build APK** run and take **DepthClock** under Artifacts. It
+arrives as a zip with the APK inside.
+
+For a new APK to install over the old one, every build must use the same signing key. Save a
+debug keystore, base64 encoded, as the repository secret `DEBUG_KEYSTORE_BASE64` (Settings >
+Secrets and variables > Actions). Without it each build gets a new key, and you have to
+uninstall the app first, which removes your designs. Never commit the keystore.
 
 ## What One UI does not allow
 
