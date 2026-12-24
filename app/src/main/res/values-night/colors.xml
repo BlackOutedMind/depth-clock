@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#FF000000</color>
+    <color name="card">#FF17171A</color>
+    <color name="chip">#FF2A2A2E</color>
+    <color name="accent">#FF4C8DFF</color>
+</resources>

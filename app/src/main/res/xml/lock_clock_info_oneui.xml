@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One UI's one-row sizes: tiny (1x1) and small (2x1). -->
+<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:initialLayoutSmall="@layout/lock_clock_small"
+    app:initialLayoutTiny="@layout/lock_clock_tiny"
+    app:previewLayoutSmall="@layout/lock_clock_small"
+    app:previewLayoutTiny="@layout/lock_clock_tiny"
+    app:targetHost="6"
+    app:widgetSize="3" />

@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="12dp"
+        android:text="@string/app_name"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="30sp" />
+
+    <FrameLayout
+        android:id="@+id/preview_host"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp" />
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="8dp"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="16dp">
+
+            <LinearLayout style="@style/Card">
+                <Button
+                    android:id="@+id/choose_photo"
+                    style="@style/Row"
+                    android:text="@string/choose_photo" />
+
+                <Switch
+                    android:id="@+id/depth"
+                    style="@style/Row"
+                    android:text="@string/depth_effect" />
+
+                <Switch
+                    android:id="@+id/show_date"
+                    style="@style/Row"
+                    android:text="@string/show_date" />
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/drag_hint" />
+
+                <RadioGroup
+                    android:id="@+id/drag_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/drag_clock"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="@string/drag_clock" />
+                    <RadioButton
+                        android:id="@+id/drag_photo"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/drag_photo" />
+                </RadioGroup>
+
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/font" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/fonts"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp" />
+                </HorizontalScrollView>
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/thickness" />
+
+                <SeekBar
+                    android:id="@+id/thickness"
+                    android:contentDescription="@string/thickness"
+                    style="@style/Row" />
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/size" />
+
+                <SeekBar
+                    android:id="@+id/size"
+                    android:contentDescription="@string/size"
+                    style="@style/Row" />
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/stretch" />
+
+                <SeekBar
+                    android:id="@+id/stretch"
+                    android:contentDescription="@string/stretch"
+                    style="@style/Row" />
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/layout" />
+
+                <RadioGroup
+                    android:id="@+id/layout_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/layout_row"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/layout_row" />
+                    <RadioButton
+                        android:id="@+id/layout_stacked"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/layout_stacked" />
+                </RadioGroup>
+
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/colour" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/colors"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/wallpaper_color"
+                    style="@style/Row"
+                    android:background="@drawable/chip"
+                    android:gravity="center"
+                    android:text="@string/colour_wallpaper" />
+
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+                <LinearLayout
+                    android:id="@+id/zoom_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/zoom" />
+
+                <SeekBar
+                    android:id="@+id/zoom"
+                    android:contentDescription="@string/zoom"
+                    style="@style/Row" />
+
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/blend"
+                    style="@style/Row"
+                    android:text="@string/blend" />
+
+                <LinearLayout
+                    android:id="@+id/blend_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/blend_help" />
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/wallpaper_zoom" />
+
+                <SeekBar
+                    android:id="@+id/wallpaper_zoom"
+                    android:contentDescription="@string/wallpaper_zoom"
+                    style="@style/Row" />
+
+                <Button
+                    android:id="@+id/set_wallpaper"
+                    style="@style/Row"
+                    android:text="@string/set_wallpaper" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/save"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="8dp" />
+</LinearLayout>

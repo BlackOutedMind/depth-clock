@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widgetCategory 0x2000 is Samsung's lock screen category; stock Android does not have it. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:description="@string/widget_lock_description"
+    android:initialLayout="@layout/lock_clock_small"
+    android:previewLayout="@layout/lock_clock_small"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="0x2000"
+    app:previewLayoutSmall="@layout/lock_clock_small"
+    app:previewLayoutTiny="@layout/lock_clock_tiny"
+    app:targetHost="6"
+    app:widgetSize="3"
+    app:widgetStyle="2" />

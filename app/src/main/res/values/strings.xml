@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Depth Clock</string>
+    <string name="widget_home_label">Depth clock</string>
+    <string name="widget_home_description">A clock that sits behind the subject of your photo</string>
+    <string name="widget_lock_label">Lock screen clock</string>
+    <string name="widget_lock_description">A small clock in your lock screen clock colour</string>
+
+    <string name="choose_photo">Choose photo</string>
+    <string name="depth_effect">Depth effect</string>
+    <string name="show_date">Date</string>
+    <string name="drag_hint">Drag the preview to move</string>
+    <string name="drag_clock">Clock</string>
+    <string name="drag_photo">Photo</string>
+    <string name="font">Font</string>
+    <string name="font_chip">12\n%1$s</string>
+    <string name="thickness">Thickness</string>
+    <string name="size">Size</string>
+    <string name="stretch">Stretch</string>
+    <string name="layout">Layout</string>
+    <string name="layout_row">Side by side</string>
+    <string name="layout_stacked">Stacked</string>
+    <string name="colour">Colour</string>
+    <string name="colour_number">Colour %1$d</string>
+    <string name="colour_wallpaper">Match lock screen wallpaper</string>
+    <string name="zoom">Photo zoom</string>
+    <string name="blend">Blend with home wallpaper</string>
+    <string name="blend_help">The widget turns see-through, leaving only the clock and the subject. Set this photo as your home wallpaper, then drag the preview (Photo) until it matches where the widget sits. If edges look doubled, adjust wallpaper scale and turn off wallpaper motion effects.</string>
+    <string name="wallpaper_zoom">Wallpaper scale</string>
+    <string name="set_wallpaper">Set as home wallpaper</string>
+    <string name="wallpaper_confirm">Replace your home screen wallpaper with this photo?</string>
+    <string name="replace">Replace</string>
+    <string name="wallpaper_set">Home wallpaper updated</string>
+    <string name="wallpaper_failed">The wallpaper could not be changed</string>
+    <string name="save">Save widget</string>
+    <string name="add_to_home">Add to home screen</string>
+    <string name="add_manually">Long press your home screen, open Widgets and pick Depth Clock.</string>
+
+    <string name="status_working">Finding the subject…</string>
+    <string name="status_no_photo">Choose a photo to get the depth effect.</string>
+    <string name="status_no_subject">No clear subject found. Try a photo with a person, pet or object in front.</string>
+    <string name="status_hidden">The subject hides most of the time. Move the clock up or make it bigger.</string>
+    <string name="photo_failed">That photo could not be opened</string>
+    <string name="cut_failed">Subject detection is not ready. Check your connection and choose the photo again.</string>
+</resources>
