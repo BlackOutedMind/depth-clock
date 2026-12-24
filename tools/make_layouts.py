@@ -13,7 +13,9 @@ FONTS = (("system", "One UI"), ("inter", "Modern"), ("nunito", "Rounded"),
 
 def font_attrs(font, weight):
     if font == "system":
-        return f'android:fontFamily="sans-serif"\n            android:textFontWeight="{weight}"'
+        # "sec" is Samsung's own family (One UI Sans); "sans-serif" is Roboto there too.
+        # A phone without it falls back to its default font.
+        return f'android:fontFamily="sec"\n            android:textFontWeight="{weight}"'
     return f'android:fontFamily="@font/{font}_{weight}"'
 
 
