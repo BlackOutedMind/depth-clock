@@ -92,7 +92,7 @@ class DesignStore(context: Context) {
             .put("wallpaperColor", d.wallpaperColor).put("layout", d.layout.name)
             .put("size", d.size.toDouble()).put("stretch", d.stretch.toDouble())
             .put("clockX", d.clockX.toDouble()).put("clockY", d.clockY.toDouble())
-            .put("showDate", d.showDate).put("depth", d.depth).put("blend", d.blend)
+            .put("showDate", d.showDate).put("depth", d.depth).put("seeThrough", d.blend)
             .put("focusX", d.focusX.toDouble()).put("focusY", d.focusY.toDouble())
             .put("zoom", d.zoom.toDouble())
 
@@ -113,7 +113,7 @@ class DesignStore(context: Context) {
                 clockY = float("clockY", d.clockY),
                 showDate = json.optBoolean("showDate", d.showDate),
                 depth = json.optBoolean("depth", d.depth),
-                blend = json.optBoolean("blend", d.blend),
+                blend = json.optBoolean("seeThrough", d.blend),
                 focusX = float("focusX", d.focusX),
                 focusY = float("focusY", d.focusY),
                 zoom = float("zoom", d.zoom),

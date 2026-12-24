@@ -68,7 +68,7 @@ class EditorActivity : Activity() {
             ?: intent.getIntExtra(
                 AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
             ).takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
-            ?: DepthClockWidget.waitingForScreenshot(this)
+            ?: DepthClockWidget.widgetToAlign(this)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (isWidgetSetup()) setResult(RESULT_CANCELED, resultData())
 
@@ -87,6 +87,13 @@ class EditorActivity : Activity() {
         previewHost = findViewById(R.id.preview_host)
         status = findViewById(R.id.status)
         bindControls()
+        // Placed widgets may still show what an older version of the app drew.
+        val context = applicationContext
+        worker.execute {
+            DepthClockWidget.placed(context).forEach {
+                runCatching { DepthClockWidget.update(context, it) }
+            }
+        }
         previewHost.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) redraw()
         }
@@ -195,11 +202,13 @@ class EditorActivity : Activity() {
         }
         bindSwitch(R.id.depth, design.depth) { change(design.copy(depth = it)) }
         bindSwitch(R.id.show_date, design.showDate) { change(design.copy(showDate = it)) }
-        bindSwitch(R.id.blend, design.blend) {
-            change(design.copy(blend = it))
-            showBlendOptions()
+        val modes = findViewById<RadioGroup>(R.id.mode_group)
+        modes.check(if (design.blend) R.id.mode_blend else R.id.mode_photo)
+        modes.setOnCheckedChangeListener { _, id ->
+            change(design.copy(blend = id == R.id.mode_blend))
+            showModeOptions()
         }
-        showBlendOptions()
+        showModeOptions()
 
         bindFonts()
         bindSlider(R.id.thickness, 0f, ClockFonts.WEIGHTS.lastIndex.toFloat(),
@@ -227,7 +236,7 @@ class EditorActivity : Activity() {
         findViewById<Button>(R.id.choose_screenshot).setOnClickListener {
             // The widget may have been added since this screen was opened.
             if (!isWidgetSetup()) {
-                DepthClockWidget.waitingForScreenshot(this)?.let {
+                DepthClockWidget.widgetToAlign(this)?.let {
                     widgetId = it
                     findViewById<Button>(R.id.save).setText(R.string.save)
                 }
@@ -237,6 +246,8 @@ class EditorActivity : Activity() {
         findViewById<Button>(R.id.show_frame).setOnClickListener {
             store.clearBackdrop(DesignStore.EDITING)
             backdrop = null
+            applyToWidget()
+            toast(R.string.now_screenshot)
             redraw()
         }
         findViewById<Button>(R.id.save).apply {
@@ -345,7 +356,7 @@ class EditorActivity : Activity() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.x - lastX) / max(1, view.width)
                     val dy = (event.y - lastY) / max(1, view.height)
-                    if (target.checkedRadioButtonId == R.id.drag_clock) {
+                    if (design.blend || target.checkedRadioButtonId == R.id.drag_clock) {
                         change(design.copy(
                             clockX = (design.clockX + dx).coerceIn(0f, 1f),
                             clockY = (design.clockY + dy).coerceIn(0f, 1f),
@@ -374,10 +385,10 @@ class EditorActivity : Activity() {
         ))
     }
 
-    private fun showBlendOptions() {
+    private fun showModeOptions() {
         findViewById<View>(R.id.blend_options).visibility =
             if (design.blend) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.zoom_options).visibility =
+        findViewById<View>(R.id.photo_options).visibility =
             if (design.blend) View.GONE else View.VISIBLE
     }
 
@@ -441,6 +452,10 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
                 if (result != null) {
                     backdrop = result
                     autoArrange()
+                    // Apply at once, so there is no second step to forget.
+                    applyToWidget()
+                    setResult(RESULT_OK, resultData())
+                    toast(R.string.widget_updated)
                 } else {
                     toast(if (found.isFailure) R.string.photo_failed else R.string.no_frame)
                 }
@@ -481,19 +496,24 @@ subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
         redraw()
     }
 
+    private fun applyToWidget() {
+        store.save(DesignStore.EDITING, design)
+        store.copy(DesignStore.EDITING, widgetId.toString())
+        val context = applicationContext
+        val id = widgetId
+        worker.execute {
+            runCatching { DepthClockWidget.update(context, id) }
+                .onFailure { Log.e("DepthClock", "Widget update failed", it) }
+        }
+    }
+
     private fun save() {
         store.save(DesignStore.EDITING, design)
         store.copy(DesignStore.EDITING, DesignStore.DEFAULT)
         // An alignment belongs to one widget's place on screen.
         store.clearBackdrop(DesignStore.DEFAULT)
         if (isWidgetSetup()) {
-            store.copy(DesignStore.EDITING, widgetId.toString())
-            val context = applicationContext
-            val id = widgetId
-            worker.execute {
-                runCatching { DepthClockWidget.update(context, id) }
-                    .onFailure { Log.e("DepthClock", "Widget update failed", it) }
-            }
+            applyToWidget()
             if (design.blend && backdrop == null) toast(R.string.now_screenshot)
             setResult(RESULT_OK, resultData())
             finish()

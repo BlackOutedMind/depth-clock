@@ -51,7 +51,7 @@ class EditorTest {
     @Test
     fun setupScreenShowsThePreviewAndSavesTheWidget() {
         DesignStore(context).putPhoto(DesignStore.DEFAULT, photo())
-        DesignStore(context).save(DesignStore.DEFAULT, Design(font = "nunito"))
+        DesignStore(context).save(DesignStore.DEFAULT, Design(font = "nunito", blend = false))
         val intent = Intent(context, EditorActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
         val activity = Robolectric.buildActivity(EditorActivity::class.java, intent).setup().get()
@@ -90,6 +90,7 @@ class EditorTest {
         shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(42, provider)
         val activity = Robolectric.buildActivity(EditorActivity::class.java).setup().get()
         idle()
+        screenshot(activity, "editor-blend")
 
         val screenshot = File(context.cacheDir, "screenshot.png")
         screenshot.outputStream().use {
@@ -100,9 +101,6 @@ class EditorTest {
         shadowOf(activity).receiveResult(
             request.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(screenshot)),
         )
-        val save = activity.findViewById<Button>(R.id.save)
-        idle()
-        save.performClick()
         idle()
 
         val saved = store.backdrop("42")!!
@@ -124,6 +122,15 @@ class EditorTest {
         paint.strokeWidth = 14f
         canvas.drawRect(47f, 207f, 1033f, 693f, paint)
         return bitmap
+    }
+
+    @Test
+    fun widgetsAreSeeThroughUnlessChosenOtherwise() {
+        // As saved by the earlier version, where photo cards were the default.
+        val old = org.json.JSONObject().put("font", "inter").put("blend", false)
+        assertTrue(DesignStore.fromJson(old).blend)
+        val chosen = DesignStore.toJson(Design(blend = false))
+        assertEquals(false, DesignStore.fromJson(chosen).blend)
     }
 
     @Test

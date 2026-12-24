@@ -98,14 +98,20 @@ class DepthClockWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(context).updateAppWidget(id, views)
         }
 
-        /** A placed see-through widget that still needs its screenshot, if there is one. */
-        fun waitingForScreenshot(context: Context): Int? {
+        fun placed(context: Context): IntArray =
+            AppWidgetManager.getInstance(context).getAppWidgetIds(component(context))
+
+        /**
+         * The widget the app should edit when opened from its icon: a see-through one,
+         * preferably one still waiting for its screenshot.
+         */
+        fun widgetToAlign(context: Context): Int? {
             val store = DesignStore(context)
-            return AppWidgetManager.getInstance(context).getAppWidgetIds(component(context))
-                .lastOrNull {
-                    val slot = it.toString()
-                    store.exists(slot) && store.load(slot).blend && store.backdrop(slot) == null
-                }
+            val seeThrough = placed(context).filter {
+                store.exists(it.toString()) && store.load(it.toString()).blend
+            }
+            return seeThrough.lastOrNull { store.backdrop(it.toString()) == null }
+                ?: seeThrough.lastOrNull()
         }
     }
 }

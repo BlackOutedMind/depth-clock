@@ -19,7 +19,7 @@ data class Design(
     val showDate: Boolean = true,
     val depth: Boolean = true,
     /** See-through widget, aligned with the home wallpaper from a screenshot. */
-    val blend: Boolean = false,
+    val blend: Boolean = true,
     val focusX: Float = 0.5f,
     val focusY: Float = 0.5f,
     val zoom: Float = 1f,

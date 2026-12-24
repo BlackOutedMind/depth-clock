@@ -42,10 +42,99 @@
             android:paddingBottom="16dp">
 
             <LinearLayout style="@style/Card">
-                <Button
-                    android:id="@+id/choose_photo"
-                    style="@style/Row"
-                    android:text="@string/choose_photo" />
+
+                <RadioGroup
+                    android:id="@+id/mode_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/mode_blend"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/mode_blend" />
+
+                    <RadioButton
+                        android:id="@+id/mode_photo"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/mode_photo" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/blend_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Heading"
+                        android:text="@string/blend_help" />
+
+                    <Button
+                        android:id="@+id/choose_screenshot"
+                        style="@style/Row"
+                        android:text="@string/choose_screenshot" />
+
+                    <Button
+                        android:id="@+id/show_frame"
+                        style="@style/Row"
+                        android:text="@string/show_frame"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/photo_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <Button
+                        android:id="@+id/choose_photo"
+                        style="@style/Row"
+                        android:text="@string/choose_photo" />
+
+                    <TextView
+                        style="@style/Heading"
+                        android:text="@string/zoom" />
+
+                    <SeekBar
+                        android:id="@+id/zoom"
+                        style="@style/Row"
+                        android:contentDescription="@string/zoom" />
+
+                    <TextView
+                        style="@style/Heading"
+                        android:text="@string/drag_hint" />
+
+                    <RadioGroup
+                        android:id="@+id/drag_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/drag_clock"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:checked="true"
+                            android:text="@string/drag_clock" />
+
+                        <RadioButton
+                            android:id="@+id/drag_photo"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/drag_photo" />
+                    </RadioGroup>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
 
                 <Button
                     android:id="@+id/auto_arrange"
@@ -61,32 +150,6 @@
                     android:id="@+id/show_date"
                     style="@style/Row"
                     android:text="@string/show_date" />
-
-                <TextView
-                    style="@style/Heading"
-                    android:text="@string/drag_hint" />
-
-                <RadioGroup
-                    android:id="@+id/drag_group"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <RadioButton
-                        android:id="@+id/drag_clock"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:checked="true"
-                        android:text="@string/drag_clock" />
-                    <RadioButton
-                        android:id="@+id/drag_photo"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:text="@string/drag_photo" />
-                </RadioGroup>
-
             </LinearLayout>
 
             <LinearLayout style="@style/Card">
@@ -186,54 +249,6 @@
                     android:background="@drawable/chip"
                     android:gravity="center"
                     android:text="@string/colour_wallpaper" />
-
-            </LinearLayout>
-
-            <LinearLayout style="@style/Card">
-                <LinearLayout
-                    android:id="@+id/zoom_options"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                <TextView
-                    style="@style/Heading"
-                    android:text="@string/zoom" />
-
-                <SeekBar
-                    android:id="@+id/zoom"
-                    android:contentDescription="@string/zoom"
-                    style="@style/Row" />
-
-                </LinearLayout>
-
-                <Switch
-                    android:id="@+id/blend"
-                    style="@style/Row"
-                    android:text="@string/blend" />
-
-                <LinearLayout
-                    android:id="@+id/blend_options"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                <TextView
-                    style="@style/Heading"
-                    android:text="@string/blend_help" />
-
-                <Button
-                    android:id="@+id/choose_screenshot"
-                    style="@style/Row"
-                    android:text="@string/choose_screenshot" />
-
-                <Button
-                    android:id="@+id/show_frame"
-                    style="@style/Row"
-                    android:text="@string/show_frame"
-                    android:visibility="gone" />
-
-                </LinearLayout>
 
             </LinearLayout>
 

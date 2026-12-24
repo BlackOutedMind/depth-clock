@@ -11,26 +11,28 @@ If Auto Blocker stops it, turn it off under Settings > Security and privacy for 
 
 ## Use
 
-1. Open Depth Clock and tap **Choose photo**. Photos with a clear person, pet or object work,
-   and so do towers, bridges, buildings or mountains against the sky. The first run may wait
-   while Google Play services downloads the subject model.
-   The app then frames the photo and places the clock where its highest point passes in front
-   of the digits. **Auto arrange** does that again after you change things.
-2. Pick font, thickness, size, stretch, layout and colour. Drag the preview to place the
-   clock or reframe the photo.
-3. Tap **Add to home screen**. To edit later, long press the widget and open its settings.
+There are two kinds of widget.
 
-**Blend with home wallpaper** makes the widget see-through, so the depth effect looks like
-part of your wallpaper. Android does not tell an app where its widget is or how the wallpaper
-is cropped, so the app reads both from a screenshot:
+**Blend in** (the default) makes the widget see-through, so the clock looks like part of your
+wallpaper. Android does not tell an app where its widget is or how the wallpaper is cropped,
+so the app reads both from a screenshot:
 
-1. Turn the switch on and save the widget. It shows a pink frame.
-2. Move or resize it so the top of your subject is inside the frame.
+1. Open Depth Clock and tap **Add to home screen**. The widget shows a pink frame.
+2. Move or resize the frame so the top of your subject is inside it.
 3. Take a screenshot of that home screen and do not crop it.
-4. Open Depth Clock again and choose the screenshot, then save.
+4. Open Depth Clock again and tap **Choose screenshot**. The widget updates at once.
 
-Repeat this if you move or resize the widget, change wallpaper, or switch dark mode and your
-phone dims the wallpaper. Turn wallpaper motion effects off.
+To redo it after moving the widget or changing wallpaper, open the app and tap **Show the
+frame again**. Turn wallpaper motion effects off. Dark mode wallpaper dimming also changes
+what the screenshot has to match.
+
+**Photo card** draws its own photo inside the widget, so it does not need to match the
+wallpaper. Tap **Choose photo**, then **Add to home screen**.
+
+Subjects can be people, pets and objects, or towers, bridges, buildings and mountains against
+the sky. The app places the clock where the highest point passes in front of the digits, and
+**Auto arrange** does that again. Font, thickness, size, stretch, layout and colour are all
+adjustable.
 
 **Lock screen:** add **Lock screen clock** from the lock screen's widget picker.
 
