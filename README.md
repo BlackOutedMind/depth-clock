@@ -5,7 +5,8 @@ front of the time.
 
 ## Install
 
-Copy `DepthClock.apk` to the phone, open it in My Files and allow installing from that source.
+Build the APK (see [Build](#build)), copy `app/build/outputs/apk/debug/app-debug.apk` to the
+phone, open it in My Files and allow installing from that source.
 If Auto Blocker stops it, turn it off under Settings > Security and privacy for the install.
 
 ## Use
