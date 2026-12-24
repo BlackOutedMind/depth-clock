@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.hardware.display.DisplayManager
@@ -16,6 +17,7 @@ import android.view.Display
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,8 +31,9 @@ class Rendered(val views: RemoteViews, val hiddenFraction: Float)
 /** Builds the widget. The editor preview uses the same code, so it matches the home screen. */
 object ClockRenderer {
     private const val MAX_BITMAP_PIXELS = 1_100_000
-    private const val LINE_HEIGHT = 1.17f
-    private const val STACK_OVERLAP = 0.22f
+    /** Distance between stacked lines, in digit heights. */
+    private const val STACK_ADVANCE = 1.12f
+    private const val EDGE = 0.04f
 
     /**
      * @param widget the real widget size in pixels, which decides the photo crop
@@ -49,15 +52,35 @@ object ClockRenderer {
         val height = widget.height * scale
         val stacked = design.layout == ClockLayout.STACKED
 
-        val paint = Paint().apply { typeface = typeface(context, font, weight) }
-        paint.textSize = 100f
-        val digit = ('0'..'9').maxOf { paint.measureText(it.toString()) }
-        val lineWidth = if (stacked) 2 * digit else 4 * digit + paint.measureText(":")
-        val textSize = Geometry.fitTextSize(
-            design.size * height / (if (stacked) 1.7f else 1f), lineWidth / 100f, width * 0.94f,
+        val paint = Paint().apply {
+            typeface = typeface(context, font, weight)
+            fontFeatureSettings = "lnum"
+            textSize = 100f
+        }
+        // All in units of the text size. Fonts differ a lot, so measure rather than assume.
+        val digit = ('0'..'9').maxOf { paint.measureText(it.toString()) } / 100f
+        val lineWidth = if (stacked) 2 * digit else 4 * digit + paint.measureText(":") / 100f
+        val ascent = -paint.fontMetrics.ascent / 100f
+        val line = ascent + paint.fontMetrics.descent / 100f
+        val bounds = Rect().also { paint.getTextBounds("0", 0, 1, it) }
+        val digitHeight = bounds.height() / 100f
+        val advance = STACK_ADVANCE * digitHeight
+        // What is actually visible, without the empty space fonts keep above and below.
+        val inkHeight = if (stacked) digitHeight + advance else digitHeight
+
+        val margin = EDGE * height
+        val dateSize = min(height * 0.085f, width * 0.055f)
+        val dateSpace = if (design.showDate) dateSize * 1.7f else 0f
+        val room = height - 2 * margin - dateSpace
+        val textSize = minOf(
+            Geometry.fitTextSize(design.size * height / inkHeight, lineWidth, width * 0.94f),
+            room / (inkHeight * design.stretch),
         )
-        val blockHeight = design.stretch * textSize *
-            (if (stacked) 2 * LINE_HEIGHT - STACK_OVERLAP else LINE_HEIGHT)
+        val blockHeight = inkHeight * textSize * design.stretch
+        val centreY = (design.clockY * height).coerceIn(
+            margin + dateSpace + blockHeight / 2,
+            max(margin + dateSpace + blockHeight / 2, height - margin - blockHeight / 2),
+        )
         val color = color(context, design)
 
         views.setViewVisibility(R.id.time_row, if (stacked) View.GONE else View.VISIBLE)
@@ -67,25 +90,30 @@ object ClockRenderer {
         for (id in intArrayOf(R.id.time_row, R.id.time_hour, R.id.time_minute)) {
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, textSize)
             views.setTextColor(id, color)
+            // A fixed height, so tall line boxes are centred instead of squeezed.
+            views.setViewLayoutHeight(id, ceil(line * textSize), TypedValue.COMPLEX_UNIT_PX)
         }
         views.setViewLayoutMargin(
             R.id.time_minute, RemoteViews.MARGIN_TOP,
-            -STACK_OVERLAP * textSize, TypedValue.COMPLEX_UNIT_PX,
+            (advance - line) * textSize, TypedValue.COMPLEX_UNIT_PX,
         )
+        // Offset of the visible digits from the middle of their line boxes.
+        val inkOffset = (ascent - digitHeight / 2 - line / 2) * textSize
         views.setFloat(R.id.clock, "setTranslationX", (design.clockX - 0.5f) * width)
-        views.setFloat(R.id.clock, "setTranslationY", (design.clockY - 0.5f) * height)
+        views.setFloat(
+            R.id.clock, "setTranslationY", centreY - height / 2 - inkOffset * design.stretch,
+        )
         views.setFloat(R.id.clock, "setScaleY", design.stretch)
 
-        val dateSize = min(height * 0.085f, width * 0.055f)
         views.setViewVisibility(R.id.date_group, if (design.showDate) View.VISIBLE else View.GONE)
         val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd")
         views.setCharSequence(R.id.date, "setFormat12Hour", pattern)
         views.setCharSequence(R.id.date, "setFormat24Hour", pattern)
         views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_PX, dateSize)
         views.setTextColor(R.id.date, color)
-        val dateY = (design.clockY - 0.5f) * height - blockHeight / 2 - dateSize * 0.6f
+        val dateY = centreY - blockHeight / 2 - dateSpace / 2
         views.setFloat(R.id.date_group, "setTranslationX", (design.clockX - 0.5f) * width)
-        views.setFloat(R.id.date_group, "setTranslationY", max(dateY, -height / 2 + dateSize))
+        views.setFloat(R.id.date_group, "setTranslationY", dateY - height / 2)
 
         val transparent = design.blend && !preview
         if (transparent) views.setInt(android.R.id.background, "setBackgroundResource", 0)
@@ -107,10 +135,10 @@ object ClockRenderer {
                 val drawn = draw(cutOut, crop, outWidth, outHeight)
                 subject = drawn
                 val toBitmap = outWidth / width
-                val clockWidth = textSize * lineWidth / 100f
+                val clockWidth = textSize * lineWidth
                 val area = Box(
                     (design.clockX * width - clockWidth / 2) * toBitmap,
-                    (design.clockY * height - blockHeight / 2) * toBitmap,
+                    (centreY - blockHeight / 2) * toBitmap,
                     clockWidth * toBitmap,
                     blockHeight * toBitmap,
                 )

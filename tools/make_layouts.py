@@ -43,7 +43,8 @@ def layout(font, weight):
 
     <ImageView
         android:id="@+id/photo"
-        style="@style/WidgetImage" />
+        style="@style/WidgetImage"
+        android:contentDescription="@null" />
 
     <LinearLayout
         android:id="@+id/clock"
@@ -58,7 +59,8 @@ def layout(font, weight):
 
     <ImageView
         android:id="@+id/subject"
-        style="@style/WidgetImage" />
+        style="@style/WidgetImage"
+        android:contentDescription="@null" />
 
     <FrameLayout
         android:id="@+id/date_group"

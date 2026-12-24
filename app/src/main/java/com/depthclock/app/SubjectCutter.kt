@@ -5,9 +5,12 @@ import android.graphics.Bitmap
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 /** Finds the subject of a photo on the phone itself. The photo is never uploaded. */
@@ -26,9 +29,22 @@ object SubjectCutter {
             Tasks.await(
                 ModuleInstall.getClient(context).installModules(request), 60, TimeUnit.SECONDS,
             )
-            val result = Tasks.await(
-                segmenter.process(InputImage.fromBitmap(photo, 0)), 60, TimeUnit.SECONDS,
-            )
+            var attempt = 0
+            var result: SubjectSegmentationResult? = null
+            while (result == null) {
+                try {
+                    result = Tasks.await(
+                        segmenter.process(InputImage.fromBitmap(photo, 0)), 60, TimeUnit.SECONDS,
+                    )
+                } catch (error: ExecutionException) {
+                    // Right after install the download can still be running.
+                    val cause = error.cause as? MlKitException
+                    if (cause?.errorCode != MlKitException.UNAVAILABLE || ++attempt >= 15) {
+                        throw error
+                    }
+                    Thread.sleep(2000)
+                }
+            }
             val foreground = result.foregroundBitmap ?: return null
             return if (isEmpty(foreground)) null else foreground
         } finally {

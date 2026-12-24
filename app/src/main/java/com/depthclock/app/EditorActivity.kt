@@ -339,11 +339,11 @@ class EditorActivity : Activity() {
         AlertDialog.Builder(this)
             .setMessage(R.string.wallpaper_confirm)
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.replace) { _, _ -> setWallpaper(photo) }
+            .setPositiveButton(R.string.replace) { _, _ -> applyWallpaper(photo) }
             .show()
     }
 
-    private fun setWallpaper(photo: Bitmap) {
+    private fun applyWallpaper(photo: Bitmap) {
         val screen = ClockRenderer.screen(this)
         worker.execute {
             val ok = runCatching {
@@ -385,7 +385,9 @@ class EditorActivity : Activity() {
             }
             val subject = runCatching { SubjectCutter.cut(applicationContext, photo) }
                 .onFailure { Log.w("DepthClock", "Subject segmentation failed", it) }
-            subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
+            // A closed screen must not write into the working copy of a newer one.
+            if (isDestroyed) return@execute
+subject.getOrNull()?.let { store.putSubject(DesignStore.EDITING, it) }
             runOnUiThread {
                 art = Art(photo, subject.getOrNull())
                 setBusy(false)

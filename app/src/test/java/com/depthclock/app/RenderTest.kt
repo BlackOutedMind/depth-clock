@@ -1,5 +1,6 @@
 package com.depthclock.app
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -7,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -15,8 +17,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -73,6 +77,7 @@ class RenderTest {
         val hour = root.findViewById<TextClock>(R.id.time_hour)
         val minute = root.findViewById<TextClock>(R.id.time_minute)
         assertEquals(View.GONE, root.findViewById<TextClock>(R.id.time_row).visibility)
+        assertTrue(hour.text.isNotEmpty() && minute.text.isNotEmpty())
         assertTrue(minute.top > hour.top)
     }
 
@@ -81,14 +86,60 @@ class RenderTest {
         for (font in ClockFonts.ALL) {
             val root = inflate(Design(font = font.key, size = 1f), art())
             val clock = root.findViewById<TextClock>(R.id.time_row)
+            assertTrue(font.key, clock.text.contains(':'))
+            assertTrue(font.key, clock.width > widget.width / 4)
             assertEquals(font.key, 1, clock.lineCount)
             assertTrue(font.key, clock.width <= widget.width)
         }
     }
 
     @Test
+    fun digitsAreNeverCutOffAtTheExtremes() {
+        for (font in ClockFonts.ALL) {
+            for (layout in ClockLayout.entries) {
+                for (clockY in listOf(0f, 1f)) {
+                    // Blend mode has no background, so only the digits leave pixels.
+                    val design = Design(
+                        font = font.key, layout = layout, size = 1f, stretch = 2f,
+                        clockY = clockY, blend = true, depth = false, showDate = false,
+                    )
+                    val rows = inkRows(draw(inflate(design, art())))
+                    val label = "${font.key} $layout $clockY $rows"
+                    assertTrue(label, rows.first > 0 && rows.last < widget.height - 1)
+                    assertTrue(label, rows.last - rows.first > widget.height / 3)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theDateStaysClearOfAStretchedClock() {
+        val design = Design(font = "oswald", size = 1f, stretch = 2f, blend = true, depth = false)
+        val withDate = inkRows(draw(inflate(design, art())))
+        val root = inflate(design, art())
+        root.findViewById<View>(R.id.clock).visibility = View.INVISIBLE
+        val date = inkRows(draw(root))
+        root.findViewById<View>(R.id.clock).visibility = View.VISIBLE
+        root.findViewById<View>(R.id.date_group).visibility = View.INVISIBLE
+        val digits = inkRows(draw(root))
+        assertTrue("$date $digits $withDate", date.last < digits.first)
+    }
+
+    private fun draw(view: View) =
+        Bitmap.createBitmap(widget.width, widget.height, Bitmap.Config.ARGB_8888)
+            .also { view.draw(Canvas(it)) }
+
+    private fun inkRows(bitmap: Bitmap): IntRange {
+        val rows = (0 until bitmap.height).filter { y ->
+            (0 until bitmap.width).any { x -> (bitmap.getPixel(x, y) ushr 24) > 127 }
+        }
+        return rows.first()..rows.last()
+    }
+
+    @Test
     fun aCoveringSubjectIsReported() {
-        val covered = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888)
+        // A subject always has the photo's size.
+        val covered = Bitmap.createBitmap(1800, 1000, Bitmap.Config.ARGB_8888)
             .apply { eraseColor(Color.BLACK) }
         val art = Art(art().photo, covered)
         assertTrue(ClockRenderer.render(context, Design(), art, widget).hiddenFraction > 0.9f)
@@ -119,18 +170,20 @@ class RenderTest {
             "modern-no-depth" to Design(font = "inter", size = 0.75f, depth = false),
         )
         for ((name, design) in designs) {
-            val view = inflate(design, art())
-            val bitmap = Bitmap.createBitmap(widget.width, widget.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
+            val bitmap = draw(inflate(design, art()))
             File(directory, "$name.png").outputStream().use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
     }
 
+    /** Attached to a window, as on a launcher: a TextClock shows nothing until it is. */
     private fun inflate(design: Design, art: Art): View {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val views = ClockRenderer.render(context, design, art, widget).views
-        val view = views.apply(context, null)
+        val view = views.apply(activity, null)
+        activity.setContentView(view, ViewGroup.LayoutParams(widget.width, widget.height))
+        shadowOf(Looper.getMainLooper()).idle()
         view.measure(
             View.MeasureSpec.makeMeasureSpec(widget.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(widget.height, View.MeasureSpec.EXACTLY),
