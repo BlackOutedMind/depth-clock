@@ -34,6 +34,10 @@ the sky. The app places the clock where the highest point passes in front of the
 **Auto arrange** does that again. Font, thickness, size, stretch, layout and colour are all
 adjustable.
 
+The fonts are the ones built into the phone. A home screen will not load a font file bundled
+with an app, so a bundled font would only ever show in the editor. Some built-in fonts come in
+few weights, so the thickness slider changes them less.
+
 **Lock screen:** add **Lock screen clock** from the lock screen's widget picker.
 
 ## Automatic builds
@@ -72,5 +76,4 @@ Needs JDK 17 or newer and Android SDK platform 37.
 ```
 
 The tests draw the widgets and the editor into `app/build/screenshots`.
-`tools/make_layouts.py` generates the widget layouts, `tools/make_fonts.py` the fonts.
-Fonts are under the SIL Open Font License, see `licenses/`.
+`tools/make_layouts.py` generates the widget layouts.

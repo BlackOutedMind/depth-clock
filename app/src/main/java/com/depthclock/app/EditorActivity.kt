@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -291,7 +292,7 @@ class EditorActivity : Activity() {
         val buttons = ClockFonts.ALL.map { font ->
             val button = layoutInflater.inflate(R.layout.font_chip, row, false) as TextView
             button.text = getString(R.string.font_chip, font.label)
-            font.fonts?.let { button.typeface = resources.getFont(it[2]) }
+            button.typeface = Typeface.create(font.family, Typeface.NORMAL)
             row.addView(button)
             button
         }

@@ -31,14 +31,16 @@
         <TextClock
             android:id="@+id/time_row"
             style="@style/ClockText"
-            android:fontFamily="@font/fraunces_600"
+            android:fontFamily="serif"
+            android:textFontWeight="200"
             android:format12Hour="h:mm"
             android:format24Hour="HH:mm" />
 
         <TextClock
             android:id="@+id/time_hour"
             style="@style/ClockText"
-            android:fontFamily="@font/fraunces_600"
+            android:fontFamily="serif"
+            android:textFontWeight="200"
             android:format12Hour="h"
             android:format24Hour="HH"
             android:visibility="gone" />
@@ -46,7 +48,8 @@
         <TextClock
             android:id="@+id/time_minute"
             style="@style/ClockText"
-            android:fontFamily="@font/fraunces_600"
+            android:fontFamily="serif"
+            android:textFontWeight="200"
             android:format12Hour="mm"
             android:format24Hour="mm"
             android:visibility="gone" />
@@ -68,7 +71,8 @@
         <TextClock
             android:id="@+id/date"
             style="@style/ClockText"
-            android:fontFamily="@font/fraunces_600"
+            android:fontFamily="serif"
+            android:textFontWeight="600"
             android:format12Hour="EEE, MMM d"
             android:format24Hour="EEE, MMM d" />
 

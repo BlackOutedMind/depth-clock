@@ -114,7 +114,7 @@ class RenderTest {
 
     @Test
     fun theDateStaysClearOfAStretchedClock() {
-        val design = Design(font = "oswald", size = 1f, stretch = 2f, blend = true, depth = false)
+        val design = Design(font = "condensed", size = 1f, stretch = 2f, blend = true, depth = false)
         val withDate = inkRows(draw(inflate(design, art())))
         val root = inflate(design, art())
         root.findViewById<View>(R.id.clock).visibility = View.INVISIBLE
@@ -170,7 +170,7 @@ class RenderTest {
     @Test
     fun designSurvivesSaving() {
         val design = Design(
-            font = "oswald", weight = 3, layout = ClockLayout.STACKED, stretch = 1.5f,
+            font = "condensed", weight = 3, layout = ClockLayout.STACKED, stretch = 1.5f,
             blend = false, color = Color.RED,
         )
         val store = DesignStore(context)
@@ -183,13 +183,13 @@ class RenderTest {
     fun screenshots() {
         val directory = File("build/screenshots").apply { mkdirs() }
         val designs = mapOf(
-            "rounded" to Design(blend = false, font = "nunito", weight = 3, size = 0.75f, clockY = 0.42f),
-            "tall" to Design(blend = false, font = "oswald", weight = 2, size = 0.62f, stretch = 1.4f),
+            "rounded" to Design(blend = false, font = "roboto", weight = 3, size = 0.75f, clockY = 0.42f),
+            "tall" to Design(blend = false, font = "condensed", weight = 2, size = 0.62f, stretch = 1.4f),
             "serif-stacked" to Design(
-                blend = false, font = "fraunces", weight = 1, layout = ClockLayout.STACKED, size = 0.9f,
+                blend = false, font = "serif", weight = 1, layout = ClockLayout.STACKED, size = 0.9f,
                 clockX = 0.32f, clockY = 0.55f,
             ),
-            "modern-no-depth" to Design(blend = false, font = "inter", size = 0.75f, depth = false),
+            "modern-no-depth" to Design(blend = false, font = "roboto", size = 0.75f, depth = false),
         )
         for ((name, design) in designs) {
             val bitmap = draw(inflate(design, art()))

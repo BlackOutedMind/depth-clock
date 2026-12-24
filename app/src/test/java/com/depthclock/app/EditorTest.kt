@@ -51,7 +51,7 @@ class EditorTest {
     @Test
     fun setupScreenShowsThePreviewAndSavesTheWidget() {
         DesignStore(context).putPhoto(DesignStore.DEFAULT, photo())
-        DesignStore(context).save(DesignStore.DEFAULT, Design(font = "nunito", blend = false))
+        DesignStore(context).save(DesignStore.DEFAULT, Design(font = "roboto", blend = false))
         val intent = Intent(context, EditorActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
         val activity = Robolectric.buildActivity(EditorActivity::class.java, intent).setup().get()
@@ -72,7 +72,7 @@ class EditorTest {
         assertTrue(activity.isFinishing)
         assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
         val saved = DesignStore(context).load("42")
-        assertEquals("oswald", saved.font)
+        assertEquals("serif", saved.font)
         assertEquals(ClockLayout.STACKED, saved.layout)
         assertEquals(false, saved.showDate)
     }

@@ -31,9 +31,6 @@ class Rendered(val views: RemoteViews, val hiddenFraction: Float)
 
 /** Builds the widget. The editor preview uses the same code, so it matches the home screen. */
 object ClockRenderer {
-    /** The family the "system" layouts name in XML, so measuring matches drawing. */
-    private const val SYSTEM_FAMILY = "sec"
-
     private const val MAX_BITMAP_PIXELS = 1_100_000
     /** Distance between stacked lines, in digit heights. */
     private const val STACK_ADVANCE = 1.12f
@@ -165,7 +162,7 @@ object ClockRenderer {
         val weight = design.weight.coerceIn(0, ClockFonts.WEIGHTS.lastIndex)
         val stacked = design.layout == ClockLayout.STACKED
         val paint = Paint().apply {
-            typeface = typeface(context, font, weight)
+            typeface = typeface(font, weight)
             fontFeatureSettings = "lnum"
             textSize = 100f
         }
@@ -301,11 +298,9 @@ object ClockRenderer {
         return Geometry.lightTint(colors.primaryColor.toArgb())
     }
 
-    private fun typeface(context: Context, font: ClockFont, weight: Int): Typeface =
-        font.fonts?.let { context.resources.getFont(it[weight]) }
-            ?: Typeface.create(
-                Typeface.create(SYSTEM_FAMILY, Typeface.NORMAL), ClockFonts.WEIGHTS[weight], false,
-            )
+    private fun typeface(font: ClockFont, weight: Int): Typeface = Typeface.create(
+        Typeface.create(font.family, Typeface.NORMAL), ClockFonts.WEIGHTS[weight], false,
+    )
 
     private fun show(views: RemoteViews, id: Int, bitmap: Bitmap?) {
         views.setViewVisibility(id, if (bitmap == null) View.GONE else View.VISIBLE)
