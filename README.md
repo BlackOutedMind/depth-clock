@@ -38,6 +38,9 @@ The fonts are the ones built into the phone. A home screen will not load a font 
 with an app, so a bundled font would only ever show in the editor. Some built-in fonts come in
 few weights, so the thickness slider changes them less.
 
+Samsung's own clock fonts are offered too, on phones that have them. They come in one weight
+each, and the date beside them is set in One UI Sans.
+
 **Lock screen:** add **Lock screen clock** from the lock screen's widget picker.
 
 ## Automatic builds

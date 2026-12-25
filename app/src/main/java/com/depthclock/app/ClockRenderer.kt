@@ -31,6 +31,9 @@ class Rendered(val views: RemoteViews, val hiddenFraction: Float)
 
 /** Builds the widget. The editor preview uses the same code, so it matches the home screen. */
 object ClockRenderer {
+    /** The weight the layouts give the date. */
+    private const val DATE_WEIGHT = 600
+
     private const val MAX_BITMAP_PIXELS = 1_100_000
     /** Distance between stacked lines, in digit heights. */
     private const val STACK_ADVANCE = 1.12f
@@ -162,7 +165,7 @@ object ClockRenderer {
         val weight = design.weight.coerceIn(0, ClockFonts.WEIGHTS.lastIndex)
         val stacked = design.layout == ClockLayout.STACKED
         val paint = Paint().apply {
-            typeface = typeface(font, weight)
+            typeface = typeface(font.family, ClockFonts.WEIGHTS[weight])
             fontFeatureSettings = "lnum"
             textSize = 100f
         }
@@ -179,6 +182,7 @@ object ClockRenderer {
 
         val margin = EDGE * height
         val dateSize = min(height * 0.085f, width * 0.055f)
+        paint.typeface = typeface(font.dateFamily, DATE_WEIGHT)
         paint.textSize = dateSize
         val dateHeight = ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
         // The date may move into the empty top of the digits' line box, but only half way,
@@ -298,9 +302,8 @@ object ClockRenderer {
         return Geometry.lightTint(colors.primaryColor.toArgb())
     }
 
-    private fun typeface(font: ClockFont, weight: Int): Typeface = Typeface.create(
-        Typeface.create(font.family, Typeface.NORMAL), ClockFonts.WEIGHTS[weight], false,
-    )
+    private fun typeface(family: String, weight: Int): Typeface =
+        Typeface.create(Typeface.create(family, Typeface.NORMAL), weight, false)
 
     private fun show(views: RemoteViews, id: Int, bitmap: Bitmap?) {
         views.setViewVisibility(id, if (bitmap == null) View.GONE else View.VISIBLE)

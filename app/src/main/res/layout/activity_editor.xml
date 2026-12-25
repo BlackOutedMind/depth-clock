@@ -172,6 +172,11 @@
                 </HorizontalScrollView>
 
                 <TextView
+                    android:id="@+id/no_samsung_fonts"
+                    style="@style/Heading"
+                    android:text="@string/no_samsung_fonts" />
+
+                <TextView
                     style="@style/Heading"
                     android:text="@string/thickness" />
 

@@ -289,7 +289,10 @@ class EditorActivity : Activity() {
 
     private fun bindFonts() {
         val row = findViewById<LinearLayout>(R.id.fonts)
-        val buttons = ClockFonts.ALL.map { font ->
+        val fonts = ClockFonts.ALL.filter { it.available() }
+        findViewById<View>(R.id.no_samsung_fonts).visibility =
+            if (fonts.none { it.optional }) View.VISIBLE else View.GONE
+        val buttons = fonts.map { font ->
             val button = layoutInflater.inflate(R.layout.font_chip, row, false) as TextView
             button.text = getString(R.string.font_chip, font.label)
             button.typeface = Typeface.create(font.family, Typeface.NORMAL)
@@ -297,11 +300,11 @@ class EditorActivity : Activity() {
             button
         }
         fun select() = buttons.forEachIndexed { index, button ->
-            button.isSelected = ClockFonts.ALL[index].key == design.font
+            button.isSelected = fonts[index].key == design.font
         }
         buttons.forEachIndexed { index, button ->
             button.setOnClickListener {
-                change(design.copy(font = ClockFonts.ALL[index].key))
+                change(design.copy(font = fonts[index].key))
                 select()
             }
         }
