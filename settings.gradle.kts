@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "depth-clock"
-include(":app")
+include(":app", ":halo")

@@ -3,6 +3,9 @@
 Clock widgets for Galaxy phones with the iOS depth effect: the subject of your photo, or the
 skyline, sits in front of the time.
 
+This repository also holds [Halo](halo/README.md), a separate app with a camera-hole island and
+screen saving.
+
 ## Install
 
 Get `DepthClock.apk` from [the latest build](#automatic-builds), open it in My Files and allow
@@ -78,5 +81,6 @@ Needs JDK 17 or newer and Android SDK platform 37.
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The tests draw the widgets and the editor into `app/build/screenshots`.
+The tests draw the widgets and the editor into `app/build/screenshots`, and Halo's screens into
+`halo/build/screenshots`.
 `tools/make_layouts.py` generates the widget layouts.

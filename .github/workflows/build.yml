@@ -38,11 +38,19 @@ jobs:
       - name: Test, lint and build
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
 
-      - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk DepthClock.apk
+      - name: Name the APKs
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk DepthClock.apk
+          cp halo/build/outputs/apk/debug/halo-debug.apk Halo.apk
 
       - uses: actions/upload-artifact@v7
         with:
           name: DepthClock
           path: DepthClock.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Halo
+          path: Halo.apk
           if-no-files-found: error

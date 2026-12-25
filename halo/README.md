@@ -1,0 +1,72 @@
+# Halo
+
+A camera-hole island and a "save this screen" memory for Galaxy phones, modelled on how Fluid
+Cloud and Mind Space behave on OxygenOS. It is written from scratch and contains no OnePlus code.
+
+It has been built and tested in an emulated environment only, not yet on a Galaxy phone.
+
+## Install
+
+Get `Halo.apk` from the newest **Build APK** run on the repository's **Actions** tab (under
+Artifacts), open it in My Files and allow installing from that source. If Auto Blocker stops it,
+turn it off under Settings > Security and privacy for the install.
+
+Without the `DEBUG_KEYSTORE_BASE64` secret described in the [main README](../README.md), an
+update needs an uninstall first, **which deletes everything Halo has saved**.
+
+Open Halo and turn on:
+
+- **Accessibility service**, which draws the island and takes screenshots.
+- **Notification access**, which tells the island what is running.
+
+If a switch is greyed out, open **App info** from Halo, then the three dots, then **Allow
+restricted settings**. Android may also add an accessibility button when you turn the service
+on. It saves the screen, and you can remove it in the accessibility settings.
+
+## The island
+
+It appears around the camera for timers and stopwatches, calls, navigation, downloads, Android
+Live Updates and music.
+
+| Gesture | Capsule | Expanded card |
+| --- | --- | --- |
+| Tap | Open the app | Open the app |
+| Press and hold | Expand | Notification settings for that app |
+| Swipe down | Expand | |
+| Swipe left or right | Switch between two activities | Close |
+| Swipe up | Hide this activity | Close |
+
+It stays off the lock screen, where Samsung's Now Bar already does this job, and hides in
+landscape. One UI shows some of the same activities in its own status bar chips, so you may see
+both.
+
+## Saving the screen
+
+Save what is on screen with any of these:
+
+- the **Save screen** quick settings tile,
+- the square button on an expanded island,
+- the Side button: Settings > Advanced features > Side button > Double press > Open app, then
+  **Save screen**,
+- **Share** > **Save to Halo** from another app, for a picture or text.
+
+Halo reads the text, files the item under Events, Shopping, Travel, Food, Links or Notes, and
+offers to add dates to the calendar, open links, call numbers or map addresses. Search covers
+the captured text and your notes.
+
+## How it differs from OxygenOS
+
+- No three-finger swipe. One UI does not give apps that gesture.
+- No AI summaries and no asking questions about what you saved. Titles, summaries and
+  categories come from fixed rules, so they will sometimes be wrong. Search matches words.
+- No press-and-hold voice memo. Your keyboard's voice typing works in the note field.
+- Text is read in the Latin alphabet only.
+- Apps that draw their own notification layouts may not say enough to appear on the island, or
+  may appear without a running time.
+- Apps that block screenshots, such as most banking apps, come out blank or fail.
+
+## Privacy
+
+Screenshots and their text stay in the app's private storage and are processed on the phone.
+The app can use the network because ML Kit downloads its date and address model on first use.
+Notifications are read to draw the island and are not stored.
