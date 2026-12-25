@@ -68,5 +68,10 @@ the captured text and your notes.
 ## Privacy
 
 Screenshots and their text stay in the app's private storage and are processed on the phone.
-The app can use the network because ML Kit downloads its date and address model on first use.
+Halo sends them nowhere unless you use Share or open something from a saved item.
 Notifications are read to draw the island and are not stored.
+
+The app can use the network because of ML Kit, which reads the text and dates. Its
+[terms](https://developers.google.com/ml-kit/terms) say pictures, text and results are not sent
+to Google, but the library does download models and send Google
+[device, app and performance data](https://developers.google.com/ml-kit/android-data-disclosure).
