@@ -10,8 +10,8 @@ android {
         applicationId = "com.halo.companion"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Galaxy phones are 64-bit ARM; leaving out the rest keeps ML Kit's libraries small.
         ndk { abiFilters += "arm64-v8a" }
     }

@@ -9,7 +9,7 @@ import android.media.session.MediaController
 /** In order of importance: the island shows the first of these that is running. */
 enum class Kind { CALL, NAVIGATION, TIMER, UPDATE, PROGRESS, MEDIA }
 
-data class LiveAction(val title: String, val intent: PendingIntent)
+class LiveAction(val title: String, val intent: PendingIntent?, val run: () -> Unit = {})
 
 /** One thing happening right now, from a notification or a media session. */
 data class Live(
@@ -27,7 +27,11 @@ data class Live(
     /** A few characters the app asked to show in a small space. */
     val shortText: String? = null,
     val icon: Icon? = null,
+    /** A caller's photo or a turn arrow. */
+    val large: Icon? = null,
     val art: Bitmap? = null,
+    /** The app's colour for its notification, or 0. */
+    val color: Int = 0,
     val open: PendingIntent? = null,
     val actions: List<LiveAction> = emptyList(),
     val media: MediaController? = null,
@@ -46,14 +50,20 @@ data class Live(
     fun badge(now: Long): String = when {
         clockBase != null -> clock(if (countDown) clockBase - now else now - clockBase)
         !shortText.isNullOrBlank() -> shortText.take(7)
+        // Maps puts the distance to the turn first: "200 m · Main Street".
+        kind == Kind.NAVIGATION -> DISTANCE.find("$title $text")?.value.orEmpty()
         max > 0 -> "${(progress * 100L / max).coerceIn(0, 100)}%"
-        kind == Kind.MEDIA -> if (playing) "▮▮▮" else "❚❚"
-        else -> "•"
+        else -> ""
     }
+
+    /** How far along it is, from 0 to 1, when the app says. */
+    fun share(): Float? = if (max > 0) (progress.toFloat() / max).coerceIn(0f, 1f) else null
 
     /** True when the island has to redraw every second. */
     val ticks get() = clockBase != null || (kind == Kind.MEDIA && playing)
 }
+
+private val DISTANCE = Regex("\\b\\d+(?:[.,]\\d+)?\\s?(?:km|mi|m|ft|yd|min)\\b")
 
 fun clock(millis: Long): String {
     val seconds = millis.coerceAtLeast(0) / 1000
@@ -95,6 +105,8 @@ fun liveFrom(key: String, packageName: String, n: Notification, postTime: Long):
         max = max,
         shortText = extras.getCharSequence(EXTRA_SHORT_TEXT)?.toString(),
         icon = n.smallIcon,
+        large = if (kind == Kind.CALL || kind == Kind.NAVIGATION) n.getLargeIcon() else null,
+        color = n.color,
         open = n.contentIntent,
         actions = n.actions.orEmpty()
             // Replying inline needs a keyboard, which the island does not have.

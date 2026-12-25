@@ -4,4 +4,6 @@
     <string name="capture_label">Save screen</string>
     <string name="share_label">Save to Halo</string>
     <string name="service_description">Shows timers, music, calls and other live activities around the camera, and saves a picture of the screen when you ask it to.</string>
+    <string name="time_left">-%1$s</string>
+    <string name="show_island">Show the island</string>
 </resources>

@@ -20,9 +20,12 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Switch
 import com.halo.companion.R
+import com.halo.companion.island.Demo
 import com.halo.companion.island.FeedService
+import com.halo.companion.island.Fit
 import com.halo.companion.island.HaloService
 
 /** Set-up at the top, then everything saved. */
@@ -31,6 +34,7 @@ class LibraryActivity : Activity() {
     private lateinit var filters: LinearLayout
     private lateinit var items: LinearLayout
     private var search = ""
+    private var adjusting = false
     private var category: Category? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,42 +78,83 @@ class LibraryActivity : Activity() {
         setup.removeAllViews()
         val accessibility = granted("enabled_accessibility_services", HaloService::class.java)
         val notifications = granted("enabled_notification_listeners", FeedService::class.java)
-        val card = setup.card()
-        step(
-            card, "Accessibility service", accessibility,
-            "Draws the island and takes a screenshot when you ask.",
-        ) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        step(
-            card, "Notification access", notifications,
-            "Tells the island about timers, calls, navigation, downloads and music.",
-        ) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         if (!accessibility || !notifications) {
+            val card = setup.card()
+            if (!accessibility) {
+                step(card, "Accessibility service", "Draws the island and takes a screenshot when you ask.") {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+            if (!notifications) {
+                step(card, "Notification access", "Tells the island about timers, calls, navigation, downloads and music.") {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+            }
             card.words(
                 "If a switch is greyed out, open App info, then the three dots, then Allow restricted settings.",
                 13f, secondary = true,
             )
-            card.addView(chip("App info") {
+            card.button(chip("App info") {
                 startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
                 )
-            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            })
         }
+        if (accessibility) islandSettings(setup.card())
+    }
+
+    private fun islandSettings(card: LinearLayout) {
         card.addView(Switch(this).apply {
-            text = "Show the island"
+            text = getString(R.string.show_island)
             textSize = 17f
             minHeight = dp(48)
             isChecked = HaloService.enabled(this@LibraryActivity)
             setOnCheckedChangeListener { _, on -> HaloService.setEnabled(this@LibraryActivity, on) }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        card.addView(chip("Add the Save screen tile", run = ::addTile), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        val row = LinearLayout(this)
+        row.addView(chip("Try a demo", on = true) { Demo.start(packageName) })
+        row.addView(
+            chip(if (adjusting) "Done" else "Adjust fit") {
+                adjusting = !adjusting
+                if (adjusting) Demo.start(packageName) else Demo.stop()
+                showSetup()
+            },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) },
+        )
+        card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
+        if (adjusting) {
+            Fit.entries.forEach { fit ->
+                card.words(fit.label, 13f, secondary = true).setPadding(0, dp(12), 0, 0)
+                card.addView(SeekBar(this).apply {
+                    min = fit.range.first
+                    max = fit.range.last
+                    progress = fit.get(this@LibraryActivity)
+                    contentDescription = fit.label
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar, value: Int, byUser: Boolean) {
+                            if (!byUser) return
+                            fit.set(this@LibraryActivity, value)
+                            HaloService.refresh()
+                        }
+                        override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                        override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                    })
+                }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+        }
+        card.button(chip("Add the Save screen tile", run = ::addTile))
     }
 
-    private fun step(card: LinearLayout, title: String, done: Boolean, why: String, open: () -> Unit) {
-        card.words(if (done) "✓ $title" else title, 17f, bold = !done)
-        if (done) return
+    private fun step(card: LinearLayout, title: String, why: String, open: () -> Unit) {
+        card.words(title, 17f, bold = true)
         card.words(why, 13f, secondary = true)
-        card.addView(chip("Turn on", on = true, run = open), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        card.button(chip("Turn on", on = true, run = open))
     }
+
+    private fun LinearLayout.button(chip: View) = addView(
+        chip,
+        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10); bottomMargin = dp(14) },
+    )
 
     private fun granted(setting: String, service: Class<*>): Boolean {
         val wanted = ComponentName(this, service)

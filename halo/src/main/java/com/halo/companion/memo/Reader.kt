@@ -40,7 +40,8 @@ object Reader {
     /** Dates, places and phone numbers. Needs a model that is downloaded on first use. */
     fun facts(text: String): List<Fact> = runCatching {
         extractor().use {
-            Tasks.await(it.downloadModelIfNeeded(), 60, TimeUnit.SECONDS)
+            // Offline, save without dates rather than keep the user waiting.
+            Tasks.await(it.downloadModelIfNeeded(), 8, TimeUnit.SECONDS)
             val params = EntityExtractionParams.Builder(text).build()
             Tasks.await(it.annotate(params), 30, TimeUnit.SECONDS).flatMap { annotation ->
                 annotation.entities.mapNotNull { entity ->

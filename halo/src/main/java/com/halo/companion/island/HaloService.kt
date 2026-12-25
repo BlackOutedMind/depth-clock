@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.Display
 import android.view.Gravity
 import android.view.WindowInsets
@@ -23,9 +24,11 @@ import android.widget.Toast
 import com.halo.companion.memo.ItemActivity
 import com.halo.companion.memo.saveScreenshot
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 
 private const val SAVED_FOR = 3_500L
+
+/** Stands in for the item's id until it has one. */
+const val SAVING = 0L
 
 /** Time for the shade, or the card, to leave the screen before it is captured. */
 private const val CAPTURE_DELAY = 700L
@@ -117,74 +120,52 @@ class HaloService : AccessibilityService(), IslandActions {
             !getSystemService(PowerManager::class.java).isInteractive
         if (live.isEmpty()) expanded = false
         val confirmation = saved
-        if (away || (confirmation == null && (live.isEmpty() || !enabled(this)))) {
-            remove()
-            return
-        }
+        if (away) return remove()
+        if (confirmation == null && (live.isEmpty() || !enabled(this))) return leave()
 
-        val view = island ?: IslandView(this, this)
-        val metrics = windows.currentWindowMetrics
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).roundToInt()
-        val cutout = metrics.windowInsets.displayCutout?.boundingRectTop?.takeUnless { it.isEmpty }
-        val statusBar = metrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
-        val centre = cutout?.centerX() ?: (metrics.bounds.width() / 2)
-        val height = dp(32)
-        val top = ((cutout?.centerY() ?: (statusBar / 2)) - height / 2).coerceAtLeast(0)
-        val gap = (cutout?.width() ?: 0) + dp(8)
-
-        val now = System.currentTimeMillis()
-        val card = expanded && confirmation == null
         val first = live.getOrNull(turn % live.size.coerceAtLeast(1))
-        val width = when {
-            confirmation != null -> {
-                view.showSaved(confirmation.first, confirmation.second, gap, height)
-                view.capsuleWidth
-            }
-            card -> {
-                view.showCard(first!!, now)
-                metrics.bounds.width() - dp(16)
-            }
-            else -> {
-                val second = if (live.size > 1) live[(turn + 1) % live.size] else null
-                view.setPadding(0, 0, 0, 0)
-                view.showCapsule(first!!, second, gap, height, now)
-                view.capsuleWidth
-            }
+        val scene = when {
+            confirmation != null -> Scene.Saved(confirmation.first, confirmation.second)
+            expanded -> Scene.Card(first!!)
+            else -> Scene.Capsule(first!!, if (live.size > 1) live[(turn + 1) % live.size] else null)
         }
-        place(
-            view,
-            x = if (card) dp(8) else (centre - width / 2).coerceIn(0, (metrics.bounds.width() - width).coerceAtLeast(0)),
-            y = top,
-            width = if (card || confirmation != null) width else WindowManager.LayoutParams.WRAP_CONTENT,
-        )
-        if (first?.ticks == true && confirmation == null) handler.postDelayed(tick, 1000)
+        val view = island ?: add()
+        view.show(scene, frame(this), System.currentTimeMillis())
+        if (first?.ticks == true && confirmation == null) {
+            // Just after the second changes, so the time never lags or skips.
+            later(1000 - System.currentTimeMillis() % 1000 + 5)
+        }
     }
 
-    private fun place(view: IslandView, x: Int, y: Int, width: Int) {
+    private fun add(): IslandView {
+        // Dark controls, whatever the phone's theme, because the island is always black.
+        val dark = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault)
+        val view = IslandView(dark, this)
         val params = WindowManager.LayoutParams(
-            width,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            view.windowHeight,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.LEFT // screen coordinates, not reading order
-           
-            this.x = x
-            this.y = y
+            gravity = Gravity.TOP
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
+            title = "Halo island"
         }
-        if (island == null) {
-            windows.addView(view, params)
-            island = view
-        } else {
-            windows.updateViewLayout(view, params)
-        }
+        windows.addView(view, params)
+        island = view
+        return view
+    }
+
+    /** Slides back into the camera, for when an activity ends. */
+    private fun leave() {
+        val view = island ?: return
+        view.leave { if (island === view) remove() }
     }
 
     private fun remove() {
@@ -218,6 +199,7 @@ class HaloService : AccessibilityService(), IslandActions {
         expanded = false
         turn = 0
         LiveHub.hide(live.key)
+        draw()
     }
 
     override fun manage(live: Live) {
@@ -231,6 +213,7 @@ class HaloService : AccessibilityService(), IslandActions {
     }
 
     override fun openSaved(id: Long) {
+        if (id == SAVING) return
         saved = null
         startActivity(ItemActivity.intent(this, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         draw()
@@ -256,6 +239,8 @@ class HaloService : AccessibilityService(), IslandActions {
                     ?.copy(Bitmap.Config.ARGB_8888, false)
                 buffer.close()
                 capturing = false
+                // Said at once, because reading the text takes a moment.
+                if (picture != null) saved = SAVING to "Reading the text…"
                 draw()
                 if (picture == null) return failed("The screen could not be saved")
                 worker.execute {
@@ -266,7 +251,10 @@ class HaloService : AccessibilityService(), IslandActions {
                             handler.removeCallbacks(dismissSaved)
                             handler.postDelayed(dismissSaved, SAVED_FOR)
                             draw()
-                        }.onFailure { failed("The screen could not be saved") }
+                        }.onFailure {
+                            dismissSaved.run()
+                            failed("The screen could not be saved")
+                        }
                     }
                 }
             }
@@ -291,6 +279,11 @@ class HaloService : AccessibilityService(), IslandActions {
 
         fun setEnabled(context: Context, on: Boolean) {
             context.getSharedPreferences("island", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
+            instance?.draw()
+        }
+
+        /** Shows a change to the island's position at once. */
+        fun refresh() {
             instance?.draw()
         }
     }

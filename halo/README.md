@@ -3,7 +3,7 @@
 A camera-hole island and a "save this screen" memory for Galaxy phones, modelled on how Fluid
 Cloud and Mind Space behave on OxygenOS. It is written from scratch and contains no OnePlus code.
 
-It has been built and tested in an emulated environment only, not yet on a Galaxy phone.
+It is tested on an Android 14 emulator, whose looks and camera cutout differ from a Galaxy phone's.
 
 ## Install
 
@@ -26,15 +26,21 @@ on. It saves the screen, and you can remove it in the accessibility settings.
 ## The island
 
 It appears around the camera for timers and stopwatches, calls, navigation, downloads, Android
-Live Updates and music.
+Live Updates and music, and slides away when nothing is running. **Try a demo** in the app shows
+it without starting anything.
 
 | Gesture | Capsule | Expanded card |
 | --- | --- | --- |
-| Tap | Open the app | Open the app |
+| Tap | Expand | Open the app |
 | Press and hold | Expand | Notification settings for that app |
 | Swipe down | Expand | |
 | Swipe left or right | Switch between two activities | Close |
 | Swipe up | Hide this activity | Close |
+
+Tapping anywhere outside the card closes it.
+
+Phones report their camera cutout in different ways, so if the capsule does not sit right, use
+**Adjust fit** in the app to change its height, width and position.
 
 It stays off the lock screen, where Samsung's Now Bar already does this job, and hides in
 landscape. One UI shows some of the same activities in its own status bar chips, so you may see
