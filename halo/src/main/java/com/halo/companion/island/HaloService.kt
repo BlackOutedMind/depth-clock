@@ -1,6 +1,5 @@
 package com.halo.companion.island
 
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -69,9 +68,6 @@ class HaloService : AccessibilityService(), IslandActions {
             draw()
         }
     }
-    private val button = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-        override fun onClicked(controller: AccessibilityButtonController) = saveScreen()
-    }
 
     override fun onServiceConnected() {
         instance = this
@@ -80,7 +76,6 @@ class HaloService : AccessibilityService(), IslandActions {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
-        accessibilityButtonController.registerAccessibilityButtonCallback(button)
         LiveHub.onChange = { tick.run() }
         draw()
     }
@@ -90,7 +85,6 @@ class HaloService : AccessibilityService(), IslandActions {
             instance = null
             LiveHub.onChange = {}
             unregisterReceiver(screen)
-            accessibilityButtonController.unregisterAccessibilityButtonCallback(button)
         }
         handler.removeCallbacksAndMessages(null)
         remove()

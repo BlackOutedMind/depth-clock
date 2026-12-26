@@ -1,5 +1,6 @@
 package com.halo.companion
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -50,6 +51,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowWindowManagerImpl
 import org.robolectric.util.ReflectionHelpers
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -233,6 +235,15 @@ class ScreenTest {
         assertEquals(Access.State.WORKING, Access.ACCESSIBILITY.state(context))
         service.onUnbind(Intent())
         assertEquals(Access.State.ON_BUT_NOT_RUNNING, Access.ACCESSIBILITY.state(context))
+    }
+
+    @Test
+    fun theAccessibilityServiceKeepsItsSwitch() {
+        // Asking for the accessibility button makes Settings hide the on/off switch.
+        val xml = context.resources.getXml(R.xml.halo_service)
+        while (xml.next() != XmlPullParser.START_TAG) Unit
+        val flags = xml.getAttributeIntValue("http://schemas.android.com/apk/res/android", "accessibilityFlags", 0)
+        assertEquals(0, flags and AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON)
     }
 
     @Test

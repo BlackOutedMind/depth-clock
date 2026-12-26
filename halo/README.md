@@ -32,9 +32,6 @@ installed from a file:
 
 If there are no three dots, turn off Auto Blocker and start again at step 1.
 
-Android may also add an accessibility button when you turn the service on. It saves the screen,
-and you can remove it in the accessibility settings.
-
 ## The island
 
 It appears around the camera for timers and stopwatches, calls, navigation, downloads, Android
