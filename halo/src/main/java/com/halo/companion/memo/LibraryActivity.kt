@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Bundle
@@ -29,6 +30,8 @@ import com.halo.companion.island.Demo
 import com.halo.companion.island.Fit
 import com.halo.companion.island.HaloService
 
+private const val ADJUSTING = "adjusting"
+
 /** Set-up at the top, then everything saved. */
 class LibraryActivity : Activity() {
     private lateinit var setup: LinearLayout
@@ -44,6 +47,7 @@ class LibraryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Reader.prepare()
+        adjusting = savedInstanceState?.getBoolean(ADJUSTING) == true
         val page = page()
         page.words("Halo", 30f, bold = true)
         setup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -77,6 +81,12 @@ class LibraryActivity : Activity() {
         showFilters()
         showItems()
         watch.run()
+    }
+
+    /** Unfolding the phone restarts this screen, and should not end an adjustment. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(ADJUSTING, adjusting)
     }
 
     override fun onPause() {
@@ -148,6 +158,12 @@ class LibraryActivity : Activity() {
         )
         card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
         if (adjusting) {
+            val folds = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+            card.words(
+                "Halo finds the camera by itself. Use these only if it is a little off." +
+                    if (folds) " Each screen keeps its own settings, so adjust it folded and unfolded." else "",
+                14f, secondary = true,
+            ).setPadding(0, dp(12), 0, 0)
             Fit.entries.forEach { fit ->
                 card.words(fit.label, 13f, secondary = true).setPadding(0, dp(12), 0, 0)
                 card.addView(SeekBar(this).apply {
@@ -166,6 +182,13 @@ class LibraryActivity : Activity() {
                     })
                 }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             }
+        }
+        if (adjusting) {
+            card.button(chip("Reset to automatic") {
+                Fit.entries.forEach { it.set(this, 0) }
+                HaloService.refresh()
+                showSetup()
+            })
         }
         card.button(chip("Add the Save screen tile", run = ::addTile))
     }

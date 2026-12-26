@@ -70,7 +70,8 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
 
     private val pill = Shape(context)
     private val bubble = Shape(context)
-    private val capsuleBox = FrameLayout(context)
+    // Placed around the camera, so by left and right whatever the reading order.
+    private val capsuleBox = FrameLayout(context).apply { layoutDirection = LAYOUT_DIRECTION_LTR }
     private val cardBox = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         clipToPadding = false
@@ -90,6 +91,7 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
     private val target = RectF()
     private var targetRadius = 0f
     private var bubbleTarget: RectF? = null
+    private var bubbleOnLeft = false
 
     /** Left, top, right, bottom and corner of the main shape, then of the bubble. */
     private val pillAt = List(5) { Spring() }
@@ -179,7 +181,7 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
                 bubbleTarget = null
                 cardUpdates.clear()
                 buildCard(next.live)
-                fitCard((frame.width - dp(20)).coerceAtMost(dp(420)), dp(34))
+                fitCard(cardWidth, dp(34))
             }
             is Scene.Saved -> {
                 bubbleTarget = null
@@ -220,7 +222,8 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
         if (card > 0) cardBox.visibility = VISIBLE
 
         // The bubble is pulled out of the main shape, and back into it.
-        val tucked = RectF(target.right - frame.height, target.top, target.right, target.top + frame.height)
+        val tuck = if (bubbleOnLeft) target.left else target.right - frame.height
+        val tucked = RectF(tuck, target.top, tuck + frame.height, target.top + frame.height)
         if (bubble.bounds.isEmpty) aim(bubbleAt, tucked, frame.height / 2f) { spring, to -> spring.jump(to) }
         aim(bubbleAt, bubbleTarget ?: tucked, frame.height / 2f) { spring, to -> spring.to(to, 0.42f, 0.68f) }
 
@@ -301,21 +304,31 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
         // Equal sides keep the camera in the middle.
         val side = maxOf(edge + icon, endEdge + endWidth) + dp(5) + frame.extraWidth / 2
         val half = side + frame.camera.width() / 2
-        // With the camera near a corner, the capsule slides along to stay on screen.
-        val centre = frame.camera.centerX().coerceIn(half + dp(4), maxOf(half + dp(4), frame.width - half - dp(4)))
-        target.set(
-            (centre - half).toFloat(), frame.top.toFloat(),
-            (centre + half).toFloat(), (frame.top + height).toFloat(),
-        )
+        val camera = frame.camera
+        var left = camera.centerX() - half
+        var right = camera.centerX() + half
+        var iconGap = edge
+        var endGap = if (end is Ring) edge + dp(2) else endEdge
+        // With the camera near a corner there is room on one side only, so everything goes there.
+        val clear = dp(6)
+        if (right > frame.width - dp(4)) {
+            right = minOf(camera.right + edge, frame.width)
+            endGap = right - camera.left + clear
+            left = camera.left - clear - endWidth - dp(8) - icon - edge - frame.extraWidth
+        } else if (left < dp(4)) {
+            left = maxOf(camera.left - edge, 0)
+            iconGap = camera.right + clear - left
+            right = left + iconGap + icon + dp(8) + endWidth + endGap + frame.extraWidth
+        }
+        target.set(left.toFloat(), frame.top.toFloat(), right.toFloat(), (frame.top + height).toFloat())
         targetRadius = height / 2f
         place(capsuleBox, target)
-        capsuleBox.addView(picture(live, icon, round = true), LayoutParams(icon, icon, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = edge })
+        capsuleBox.addView(picture(live, icon, round = true), LayoutParams(icon, icon, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = iconGap })
         val endHeight = when (end) {
             is Bars -> dp(14)
             is Ring -> endWidth
             else -> LayoutParams.WRAP_CONTENT
         }
-        val endGap = if (end is Ring) edge + dp(2) else endEdge
         capsuleBox.addView(end, LayoutParams(endWidth, endHeight, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = endGap })
     }
 
@@ -327,7 +340,8 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
         bubbleBox.removeAllViews()
         bubbleUpdates.clear()
         val size = frame.height.toFloat()
-        val left = target.right + dp(5)
+        bubbleOnLeft = target.right + dp(5) + size > frame.width - dp(4)
+        val left = if (bubbleOnLeft) target.left - dp(5) - size else target.right + dp(5)
         val at = RectF(left, target.top, left + size, target.top + size)
         bubbleTarget = at
         place(bubbleBox, at)
@@ -342,14 +356,19 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
 
     // ---- Card ----
 
+    private val cardWidth get() = (frame.width - dp(20)).coerceAtMost(dp(420))
+
+    /** Under the camera, or as near as fits on the screen. */
+    private fun cardLeft(width: Int) = (frame.camera.centerX() - width / 2)
+        .coerceIn(dp(4), maxOf(dp(4), frame.width - width - dp(4)))
+
     /** Sizes the shape to the card's content, hanging from the top of the capsule. */
     private fun fitCard(width: Int, corner: Int) {
         cardBox.measure(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
-        val left = (frame.camera.centerX() - width / 2)
-            .coerceIn(dp(4), maxOf(dp(4), frame.width - width - dp(4)))
+        val left = cardLeft(width)
         target.set(
             left.toFloat(), frame.top.toFloat(),
             (left + width).toFloat(), (frame.top + cardBox.measuredHeight).toFloat(),
@@ -366,15 +385,26 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
         val accent = accent(live)
 
         // Either side of the camera: whose activity this is, and saving the screen.
-        val strip = FrameLayout(context).apply { clipChildren = false }
-        val nameWidth = (frame.width / 2 - dp(44) - frame.camera.width() / 2).coerceIn(dp(60), dp(130))
+        val strip = FrameLayout(context).apply {
+            clipChildren = false
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+        val stripWidth = cardWidth - dp(40)
+        val camera = Rect(frame.camera).apply { offset(-cardLeft(cardWidth) - dp(20), 0) }
+        // The camera is where the button would be, so the button moves in front of it.
+        val saveMoves = camera.right > stripWidth - dp(26)
+        val before = camera.left - dp(14) - (if (saveMoves) dp(32) else 0)
+        val nameLeft = if (before >= dp(60)) 0 else camera.right + dp(14)
+        val nameWidth = minOf(dp(130), if (nameLeft == 0) before else stripWidth - dp(44) - nameLeft)
         strip.addView(
             label(appName(live.packageName), 12f, GREY),
-            LayoutParams(nameWidth, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL),
+            LayoutParams(nameWidth, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL)
+                .apply { leftMargin = nameLeft },
         )
         strip.addView(
             iconButton(R.drawable.ic_capture, "Save screen", GREY, dp(18)) { actions.saveScreen() },
-            LayoutParams(dp(44), LayoutParams.MATCH_PARENT, Gravity.END).apply { rightMargin = -dp(12) },
+            LayoutParams(dp(44), LayoutParams.MATCH_PARENT, Gravity.END)
+                .apply { rightMargin = if (saveMoves) stripWidth - camera.left else -dp(12) },
         )
         cardBox.addView(strip, row(maxOf(frame.height, dp(34))).apply { topMargin = dp(3) })
 
@@ -740,7 +770,9 @@ class IslandView(context: Context, private val actions: IslandActions) : FrameLa
         }
     }
 
-    private fun onBubble() = bubbleTarget?.let { downX >= it.left - dp(2) } == true
+    private fun onBubble() = bubbleTarget?.let {
+        if (bubbleOnLeft) downX <= it.right + dp(2) else downX >= it.left - dp(2)
+    } == true
 
     /** The capsule gives a little under the finger. */
     private fun press(down: Boolean) {

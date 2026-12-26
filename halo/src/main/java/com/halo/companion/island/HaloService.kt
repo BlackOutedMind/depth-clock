@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -41,6 +42,9 @@ class HaloService : AccessibilityService(), IslandActions {
     private val worker = Executors.newSingleThreadExecutor()
     private val windows by lazy { getSystemService(WindowManager::class.java) }
     private var island: IslandView? = null
+
+    /** The width and density of the screen [island] was made for. */
+    private var madeFor: Pair<Int, Int>? = null
     private var expanded = false
     private var saved: Pair<Long, String>? = null
     private var capturing = false
@@ -69,6 +73,24 @@ class HaloService : AccessibilityService(), IslandActions {
         }
     }
 
+    /** Folding, unfolding and turning the phone all move the camera. */
+    private val display = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) {
+            if (id == Display.DEFAULT_DISPLAY) screenChanged()
+        }
+    }
+
+    /** Looks again shortly after, because the new size and the new cutout can arrive separately. */
+    private fun screenChanged() {
+        handler.removeCallbacks(lookAgain)
+        handler.postDelayed(lookAgain, 400)
+        draw()
+    }
+
+    private val lookAgain = Runnable { draw() }
+
     override fun onServiceConnected() {
         instance = this
         registerReceiver(screen, IntentFilter().apply {
@@ -76,6 +98,7 @@ class HaloService : AccessibilityService(), IslandActions {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
+        getSystemService(DisplayManager::class.java).registerDisplayListener(display, handler)
         LiveHub.onChange = { tick.run() }
         draw()
     }
@@ -85,6 +108,7 @@ class HaloService : AccessibilityService(), IslandActions {
             instance = null
             LiveHub.onChange = {}
             unregisterReceiver(screen)
+            getSystemService(DisplayManager::class.java).unregisterDisplayListener(display)
         }
         handler.removeCallbacksAndMessages(null)
         remove()
@@ -98,7 +122,7 @@ class HaloService : AccessibilityService(), IslandActions {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        draw()
+        screenChanged()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -107,9 +131,9 @@ class HaloService : AccessibilityService(), IslandActions {
     private fun draw() {
         handler.removeCallbacks(tick)
         val live = LiveHub.current()
-        // The lock screen has Samsung's Now Bar, and in landscape the camera is at the side.
+        // The lock screen has Samsung's Now Bar, and on a phone's side the camera is not at the top.
         val away = capturing ||
-            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            onItsSide(this) ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
             !getSystemService(PowerManager::class.java).isInteractive
         if (live.isEmpty()) expanded = false
@@ -123,8 +147,13 @@ class HaloService : AccessibilityService(), IslandActions {
             expanded -> Scene.Card(first!!)
             else -> Scene.Capsule(first!!, if (live.size > 1) live[(turn + 1) % live.size] else null)
         }
+        val at = frame(this)
+        val screenNow = at.width to resources.configuration.densityDpi
+        // On another screen it starts afresh from that screen's camera.
+        if (madeFor != screenNow) remove()
+        madeFor = screenNow
         val view = island ?: add()
-        view.show(scene, frame(this), System.currentTimeMillis())
+        view.show(scene, at, System.currentTimeMillis())
         if (first?.ticks == true && confirmation == null) {
             // Just after the second changes, so the time never lags or skips.
             later(1000 - System.currentTimeMillis() % 1000 + 5)
@@ -150,6 +179,11 @@ class HaloService : AccessibilityService(), IslandActions {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
             title = "Halo island"
+        }
+        // The cutout can change without the size changing.
+        view.setOnApplyWindowInsetsListener { _, insets ->
+            handler.post(tick)
+            insets
         }
         windows.addView(view, params)
         island = view

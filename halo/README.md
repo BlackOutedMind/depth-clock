@@ -48,11 +48,15 @@ it without starting anything.
 
 Tapping anywhere outside the card closes it.
 
-Phones report their camera cutout in different ways, so if the capsule does not sit right, use
-**Adjust fit** in the app to change its height, width and position.
+Halo finds the camera from the cutout Android reports, and looks again whenever the screen
+changes, so on a foldable it moves to the other screen's camera when you fold or unfold. A screen
+that reports no camera at the top gets the island in the middle.
 
-It stays off the lock screen, where Samsung's Now Bar already does this job, and hides in
-landscape. One UI shows some of the same activities in its own status bar chips, so you may see
+If the capsule does not sit right, use **Adjust fit** in the app to change its height, width and
+position. The folded and unfolded screens keep separate settings.
+
+It stays off the lock screen, where Samsung's Now Bar already does this job, and hides
+when a phone is on its side, but not on an unfolded screen. One UI shows some of the same activities in its own status bar chips, so you may see
 both.
 
 ## Saving the screen

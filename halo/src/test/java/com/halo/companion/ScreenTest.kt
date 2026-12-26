@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Looper
@@ -19,6 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.halo.companion.island.FeedService
+import com.halo.companion.island.Fit
 import com.halo.companion.island.Frame
 import com.halo.companion.island.HaloService
 import com.halo.companion.island.IslandActions
@@ -29,7 +31,9 @@ import com.halo.companion.island.LiveAction
 import com.halo.companion.island.LiveHub
 import com.halo.companion.island.Scene
 import com.halo.companion.island.Spring
+import com.halo.companion.island.frame
 import com.halo.companion.island.hole
+import com.halo.companion.island.topCutout
 import com.halo.companion.memo.Category
 import com.halo.companion.memo.Fact
 import com.halo.companion.memo.FactType
@@ -39,6 +43,9 @@ import com.halo.companion.memo.Memo
 import com.halo.companion.memo.MemoStore
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,7 +123,7 @@ class ScreenTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
 
-    private fun show(scene: Scene, now: Long = 0, settle: Boolean = true) = IslandView(context, actions).also {
+    private fun show(scene: Scene, now: Long = 0, settle: Boolean = true, frame: Frame = this.frame) = IslandView(context, actions).also {
         it.show(scene, frame, now)
         layout(it)
         if (settle) it.settle()
@@ -201,6 +208,71 @@ class ScreenTest {
         assertEquals(Rect(510, 20, 570, 80), hole(null, 1080, 100, 60))
         // Reported far wider than it is.
         assertEquals(540, hole(Rect(300, 0, 780, 90), 1080, 100, 60).centerX())
+    }
+
+    @Test
+    fun theOutlineOfTheCameraIsUsedWhenItIsKnown() {
+        val hole = Path().apply { addCircle(1500f, 50f, 30f, Path.Direction.CW) }
+        // Near a corner, the box Android reports reaches the side of the screen.
+        assertEquals(Rect(1470, 20, 1530, 80), topCutout(listOf(Rect(1470, 20, 1968, 80)), hole, 100))
+        assertEquals(Rect(1470, 0, 1530, 80), topCutout(listOf(Rect(1470, 0, 1530, 80)), null, 100))
+        // An outline somewhere else says nothing about this box.
+        assertEquals(Rect(10, 0, 70, 80), topCutout(listOf(Rect(10, 0, 70, 80)), hole, 100))
+        // On an unfolded phone turned sideways, the camera is half way down the side.
+        assertEquals(null, topCutout(listOf(Rect(0, 1400, 90, 1460)), null, 100))
+        assertEquals(null, topCutout(emptyList(), null, 100))
+    }
+
+    @Test
+    fun theIslandMovesWhenThePhoneIsUnfolded() {
+        val service = Robolectric.setupService(HaloService::class.java)
+        ReflectionHelpers.callInstanceMethod<Any>(service, "onServiceConnected")
+        val manager = service.getSystemService(WindowManager::class.java)
+        fun island() = Shadow.extract<ShadowWindowManagerImpl>(manager).views.filterIsInstance<IslandView>().singleOrNull()
+        fun screen(qualifiers: String) {
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            service.onConfigurationChanged(service.resources.configuration)
+            idle()
+        }
+        LiveHub.put(timer)
+        idle()
+        val folded = island()
+        assertNotNull(folded)
+        Fit.WIDTH.set(service, 20)
+        assertEquals(1233, frame(service).width)
+
+        // Nearly square, and wider than it is tall once the bars are taken off.
+        screen("w750dp-h740dp-land-xxhdpi")
+        val unfolded = island()
+        assertNotNull(unfolded)
+        assertNotSame(folded, unfolded)
+        assertEquals(2250, frame(service).width)
+        assertEquals("the other screen's adjustment is left out", 0, Fit.WIDTH.get(service))
+
+        screen("w411dp-h891dp-port-xxhdpi")
+        assertNotNull(island())
+        assertEquals(20, Fit.WIDTH.get(service))
+        // An ordinary phone on its side still hides it.
+        screen("w891dp-h411dp-land-xxhdpi")
+        assertNull(island())
+        service.onUnbind(Intent())
+    }
+
+    @Test
+    fun theIslandFitsRoundACameraNearACorner() {
+        listOf("right" to 1130, "left" to 40).forEach { (name, x) ->
+            val at = Frame(width = 1233, camera = Rect(x, 20, x + 60, 80), height = 96)
+            listOf(
+                "capsule" to Scene.Capsule(timer, download), "music" to Scene.Capsule(song, null),
+                "card" to Scene.Card(timer),
+            ).forEach { (what, scene) -> save(show(scene, frame = at), "corner-$name-$what") }
+        }
+        val at = Frame(width = 1233, camera = Rect(1130, 20, 1190, 80), height = 96)
+        val view = show(Scene.Capsule(timer, download), frame = at)
+        touch(view, 1100f to 50f)
+        assertEquals(listOf("expand"), done)
+        touch(view, 850f to 50f)
+        assertEquals(listOf("next"), done)
     }
 
     @Test
