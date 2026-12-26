@@ -19,9 +19,21 @@ Open Halo and turn on:
 - **Accessibility service**, which draws the island and takes screenshots.
 - **Notification access**, which tells the island what is running.
 
-If a switch is greyed out, open **App info** from Halo, then the three dots, then **Allow
-restricted settings**. Android may also add an accessibility button when you turn the service
-on. It saves the screen, and you can remove it in the accessibility settings.
+Halo says "working" beside each one once Android has really started it.
+
+If a switch is greyed out or Android answers "Restricted setting", that is its block on apps
+installed from a file:
+
+1. Tap the switch once, so Android shows its refusal, and tap OK. The option in step 3 only
+   appears after this.
+2. Go back to Halo and tap **App info**.
+3. Tap the three dots at the top right, then **Allow restricted settings**.
+4. Go back and turn the switch on.
+
+If there are no three dots, turn off Auto Blocker and start again at step 1.
+
+Android may also add an accessibility button when you turn the service on. It saves the screen,
+and you can remove it in the accessibility settings.
 
 ## The island
 

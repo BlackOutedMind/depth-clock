@@ -27,6 +27,7 @@ class FeedService : NotificationListenerService() {
     private val refresh = Runnable { publishMedia() }
 
     override fun onListenerConnected() {
+        connected = true
         val me = ComponentName(this, FeedService::class.java)
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, me, handler)
         watch(sessions.getActiveSessions(me))
@@ -34,6 +35,7 @@ class FeedService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        connected = false
         sessions.removeOnActiveSessionsChangedListener(sessionsChanged)
         watch(emptyList())
         LiveHub.clear()
@@ -103,5 +105,11 @@ class FeedService : NotificationListenerService() {
             )
         }
         LiveHub.setMedia(shown)
+    }
+
+    companion object {
+        /** True while Android is passing notifications on. */
+        var connected = false
+            private set
     }
 }

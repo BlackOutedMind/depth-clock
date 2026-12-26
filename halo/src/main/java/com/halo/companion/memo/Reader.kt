@@ -1,6 +1,7 @@
 package com.halo.companion.memo
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.nl.entityextraction.Entity
 import com.google.mlkit.nl.entityextraction.EntityExtraction
@@ -12,15 +13,17 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+private const val TAG = "Halo"
+
 /** The ML Kit calls. Both run on the phone, and both block, so call them off the main thread. */
 object Reader {
     /** Text in the picture, in the Latin alphabet. */
     fun lines(picture: Bitmap): List<Line> = runCatching {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).use { recognizer ->
-            val text = Tasks.await(recognizer.process(InputImage.fromBitmap(picture, 0)), 30, TimeUnit.SECONDS)
+            val text = Tasks.await(recognizer.process(InputImage.fromBitmap(picture, 0)), 60, TimeUnit.SECONDS)
             text.textBlocks.flatMap { it.lines }.map { Line(it.text, it.boundingBox?.height() ?: 0) }
         }
-    }.getOrDefault(emptyList())
+    }.onFailure { Log.w(TAG, "Could not read the text", it) }.getOrDefault(emptyList())
 
     private fun extractor() = EntityExtraction.getClient(
         EntityExtractorOptions.Builder(
@@ -56,5 +59,5 @@ object Reader {
                 }
             }
         }
-    }.getOrDefault(emptyList())
+    }.onFailure { Log.w(TAG, "Could not look for dates and places", it) }.getOrDefault(emptyList())
 }

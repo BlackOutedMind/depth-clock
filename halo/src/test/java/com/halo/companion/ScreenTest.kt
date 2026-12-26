@@ -1,6 +1,8 @@
 package com.halo.companion
 
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,9 +13,11 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import com.halo.companion.island.FeedService
 import com.halo.companion.island.Frame
 import com.halo.companion.island.HaloService
 import com.halo.companion.island.IslandActions
@@ -208,6 +212,28 @@ class ScreenTest {
     }
 
     private fun save(view: IslandView, name: String) = save(view, name, view.width, view.height)
+
+    @Test
+    fun permissionsCountAsWorkingOnlyOnceTheirServiceRuns() {
+        assertEquals(Access.State.OFF, Access.ACCESSIBILITY.state(context))
+        assertEquals(Access.State.OFF, Access.NOTIFICATIONS.state(context))
+        save(Robolectric.buildActivity(LibraryActivity::class.java).setup().get().window.decorView.also { idle() }, "setup", 1233, 2673)
+
+        Settings.Secure.putString(
+            context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            "other.app/.Service:com.halo.companion/.island.HaloService",
+        )
+        shadowOf(context.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(ComponentName(context, FeedService::class.java), true)
+        assertEquals(Access.State.ON_BUT_NOT_RUNNING, Access.ACCESSIBILITY.state(context))
+        assertEquals(Access.State.ON_BUT_NOT_RUNNING, Access.NOTIFICATIONS.state(context))
+
+        val service = Robolectric.setupService(HaloService::class.java)
+        ReflectionHelpers.callInstanceMethod<Any>(service, "onServiceConnected")
+        assertEquals(Access.State.WORKING, Access.ACCESSIBILITY.state(context))
+        service.onUnbind(Intent())
+        assertEquals(Access.State.ON_BUT_NOT_RUNNING, Access.ACCESSIBILITY.state(context))
+    }
 
     @Test
     fun drawTheScreens() {

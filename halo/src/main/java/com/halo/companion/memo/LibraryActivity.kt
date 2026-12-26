@@ -6,9 +6,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateUtils
@@ -22,9 +23,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
+import com.halo.companion.Access
 import com.halo.companion.R
 import com.halo.companion.island.Demo
-import com.halo.companion.island.FeedService
 import com.halo.companion.island.Fit
 import com.halo.companion.island.HaloService
 
@@ -35,6 +36,9 @@ class LibraryActivity : Activity() {
     private lateinit var items: LinearLayout
     private var search = ""
     private var adjusting = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var opened = 0L
+    private var shown: Any? = null
     private var category: Category? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,37 +73,58 @@ class LibraryActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        showSetup()
+        opened = SystemClock.elapsedRealtime()
         showFilters()
         showItems()
+        watch.run()
     }
 
-    private fun showSetup() {
-        setup.removeAllViews()
-        val accessibility = granted("enabled_accessibility_services", HaloService::class.java)
-        val notifications = granted("enabled_notification_listeners", FeedService::class.java)
-        if (!accessibility || !notifications) {
-            val card = setup.card()
-            if (!accessibility) {
-                step(card, "Accessibility service", "Draws the island and takes a screenshot when you ask.") {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-            }
-            if (!notifications) {
-                step(card, "Notification access", "Tells the island about timers, calls, navigation, downloads and music.") {
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-            }
-            card.words(
-                "If a switch is greyed out, open App info, then the three dots, then Allow restricted settings.",
-                13f, secondary = true,
-            )
-            card.button(chip("App info") {
-                startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
-                )
-            })
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(watch)
+        shown = null
+    }
+
+    /** Keeps the set-up card true: a service can take a few seconds to start after it is allowed. */
+    private val watch: Runnable = Runnable { checkAccess() }
+
+    private fun checkAccess() {
+        val states = Access.entries.associateWith { it.state(this) }
+        val waited = SystemClock.elapsedRealtime() - opened > 4_000
+        states.filterValues { it == Access.State.ON_BUT_NOT_RUNNING }.keys.forEach { it.nudge(this) }
+        if (shown != states to waited) {
+            shown = states to waited
+            showSetup(states, waited)
         }
+        if (states.values.any { it != Access.State.WORKING }) handler.postDelayed(watch, 1_500)
+    }
+
+    private fun showSetup() = showSetup(Access.entries.associateWith { it.state(this) }, waited = true)
+
+    private fun showSetup(states: Map<Access, Access.State>, waited: Boolean) {
+        setup.removeAllViews()
+        if (states.values.any { it != Access.State.WORKING }) {
+            val card = setup.card()
+            states.forEach { (access, state) ->
+                when (state) {
+                    Access.State.WORKING -> card.words("✓ ${access.title}: working", 16f)
+                        .setPadding(0, 0, 0, dp(12))
+                    Access.State.OFF -> step(card, access, access.why, "Turn on")
+                    Access.State.ON_BUT_NOT_RUNNING -> if (waited) {
+                        step(
+                            card, access,
+                            "This is switched on, but Android has not started it. Switch it off and on again. " +
+                                "If that does not help, restart the phone.",
+                            "Open the switch",
+                        )
+                    } else {
+                        step(card, access, "Starting…", null)
+                    }
+                }
+            }
+            if (Access.State.OFF in states.values) restrictedHelp(card)
+        }
+        val accessibility = states[Access.ACCESSIBILITY] != Access.State.OFF
         if (accessibility) islandSettings(setup.card())
     }
 
@@ -145,22 +170,32 @@ class LibraryActivity : Activity() {
         card.button(chip("Add the Save screen tile", run = ::addTile))
     }
 
-    private fun step(card: LinearLayout, title: String, why: String, open: () -> Unit) {
-        card.words(title, 17f, bold = true)
-        card.words(why, 13f, secondary = true)
-        card.button(chip("Turn on", on = true, run = open))
+    private fun step(card: LinearLayout, access: Access, why: String, button: String?) {
+        card.words(access.title, 17f, bold = true)
+        card.words(why, 14f, secondary = true)
+        if (button != null) card.button(chip(button, on = true) { access.open(this) })
+        else card.words("", 6f)
+    }
+
+    /** Android refuses both switches to apps installed from a file until this is done. */
+    private fun restrictedHelp(card: LinearLayout) {
+        card.words("Greyed out, or \"Restricted setting\"?", 15f, bold = true)
+        card.words(
+            "Android blocks these switches for apps installed from a file. To allow them:\n" +
+                "1. Tap the switch once, so Android shows its refusal, and tap OK.\n" +
+                "2. Come back here and tap App info.\n" +
+                "3. Tap the three dots at the top right, then Allow restricted settings.\n" +
+                "4. Come back and turn the switch on.\n" +
+                "No three dots? Turn off Auto Blocker in Settings > Security and privacy, then do step 1 again.",
+            14f, secondary = true,
+        )
+        card.button(chip("App info") { Access.openAppInfo(this) })
     }
 
     private fun LinearLayout.button(chip: View) = addView(
         chip,
         LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10); bottomMargin = dp(14) },
     )
-
-    private fun granted(setting: String, service: Class<*>): Boolean {
-        val wanted = ComponentName(this, service)
-        return Settings.Secure.getString(contentResolver, setting).orEmpty()
-            .split(':').any { ComponentName.unflattenFromString(it) == wanted }
-    }
 
     private fun addTile() {
         getSystemService(StatusBarManager::class.java).requestAddTileService(
